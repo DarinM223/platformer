@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.5)
 project(platformer)
 
+include(FetchContent)
+
+FetchContent_Declare(
+  SDL3
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL
+  GIT_TAG a962f40bbba175e9716557a25d5d7965f134a3d3 # 3.4.0
+)
+FetchContent_MakeAvailable(SDL3)
+
 include_directories(include/)
 file(GLOB_RECURSE sources src/main.c)
 
@@ -8,3 +17,4 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Werror -Wpedantic -g -fsaniti
 set(CMAKE_C_STANDARD 11)
 
 add_executable(platformer ${sources})
+target_link_libraries(platformer PRIVATE SDL3::SDL3)
