@@ -1,9 +1,12 @@
+#include <GL/glew.h>
+
 #include "engine.h"
+#include <GL/gl.h>
 #include <SDL3/SDL.h>
 
 void engine_init(engine *e)
 {
-    (void)e;
+    e->program_id = glCreateProgram();
 }
 
 bool engine_update(engine *e)

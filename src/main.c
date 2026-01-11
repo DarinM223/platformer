@@ -1,28 +1,45 @@
+#include <GL/glew.h>
+
+#include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS
 #include "engine.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
+static SDL_Window *g_window = NULL;
+static SDL_Renderer *g_renderer = NULL;
+static SDL_GLContext g_context = NULL;
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
     (void)argc;
     (void)argv;
 
-    static engine engine = {0};
-    engine_init(&engine);
-    *appstate = &engine;
-
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         return SDL_APP_FAILURE;
     }
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
-    if (!SDL_CreateWindowAndRenderer("Hello", 640, 480, flags, &window,
-                                     &renderer)) {
+    if (!SDL_CreateWindowAndRenderer("Hello", 640, 480, flags, &g_window,
+                                     &g_renderer)) {
         return SDL_APP_FAILURE;
     }
+    if (!(g_context = SDL_GL_CreateContext(g_window))) {
+        return SDL_APP_FAILURE;
+    }
+    if (!SDL_GL_MakeCurrent(g_window, g_context)) {
+        return SDL_APP_FAILURE;
+    }
+
+    glewExperimental = true;
+    GLenum glew_error = glewInit();
+    if (glew_error != GLEW_OK) {
+        printf("Error initializing GLEW: %s\n", glewGetErrorString(glew_error));
+        return SDL_APP_FAILURE;
+    }
+
+    static engine engine = {0};
+    engine_init(&engine);
+    *appstate = &engine;
     return SDL_APP_CONTINUE;
 }
 
@@ -42,7 +59,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         return SDL_APP_SUCCESS;
     }
 
-    engine_render(engine, renderer);
+    engine_render(engine, g_renderer);
     return SDL_APP_CONTINUE;
 }
 
@@ -51,4 +68,5 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     (void)result;
     engine *engine = appstate;
     engine_free(engine);
+    SDL_GL_DestroyContext(g_context);
 }

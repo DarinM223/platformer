@@ -2,11 +2,12 @@
 #define ENGINE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 struct SDL_Renderer;
 
 typedef struct engine {
-    int data;
+    uint32_t program_id;
 } engine;
 
 void engine_init(engine *e);

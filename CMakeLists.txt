@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.28)
 project(platformer)
 
 include(FetchContent)
@@ -10,7 +10,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3)
 
-include_directories(include/)
+find_package(OpenGL REQUIRED)
+find_package(GLEW REQUIRED)
+
+include_directories(
+  ${OPENGL_INCLUDE_DIR}
+  ${GLEW_INCLUDE_DIRS}
+  include/
+)
 file(GLOB_RECURSE sources
   src/main.c
   src/engine.c
@@ -20,4 +27,4 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Werror -Wpedantic -g -fsaniti
 set(CMAKE_C_STANDARD 11)
 
 add_executable(platformer ${sources})
-target_link_libraries(platformer PRIVATE SDL3::SDL3)
+target_link_libraries(platformer PRIVATE SDL3::SDL3 ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})

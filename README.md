@@ -11,3 +11,5 @@ make
 
 Dependencies:
 - libxtst-dev
+- libgl-dev
+- libglew-dev
