@@ -10,6 +10,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3)
 
+FetchContent_Declare(
+  cbitset
+  GIT_REPOSITORY https://github.com/lemire/cbitset
+  GIT_TAG fb81e1529fbdf68e43bb7c6b255f7ac35b3328da # 0.3.0
+)
+FetchContent_MakeAvailable(cbitset)
+
 find_package(OpenGL REQUIRED)
 find_package(GLEW REQUIRED)
 
@@ -23,8 +30,9 @@ file(GLOB_RECURSE sources
   src/engine.c
 )
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Werror -Wpedantic -g -fsanitize=address,leak,undefined")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
 set(CMAKE_C_STANDARD 11)
 
 add_executable(platformer ${sources})
-target_link_libraries(platformer PRIVATE SDL3::SDL3 ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_compile_options(platformer PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+target_link_libraries(platformer PRIVATE SDL3::SDL3 cbitset ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
