@@ -1,7 +1,7 @@
 #include <GL/glew.h>
 
-#include "SDL3/SDL_init.h"
 #include "bitset.h"
+#include "cglm/cglm.h"
 #include "engine.h"
 #include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS
@@ -24,6 +24,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     bitset_set(b, 100);
     bitset_print(b);
     bitset_free(b);
+
+    vec2 v;
+    glm_vec2_zero(v);
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         return SDL_APP_FAILURE;

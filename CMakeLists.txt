@@ -17,6 +17,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(cbitset)
 
+FetchContent_Declare(
+  cglm
+  GIT_REPOSITORY https://github.com/recp/cglm
+  GIT_TAG 1952042f2ca7ff7946a89772663fc833dc504063 # master
+)
+FetchContent_MakeAvailable(cglm)
+
 find_package(OpenGL REQUIRED)
 find_package(GLEW REQUIRED)
 
@@ -35,4 +42,4 @@ set(CMAKE_C_STANDARD 11)
 
 add_executable(platformer ${sources})
 target_compile_options(platformer PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
-target_link_libraries(platformer PRIVATE SDL3::SDL3 cbitset ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_link_libraries(platformer PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
