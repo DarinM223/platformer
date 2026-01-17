@@ -6,12 +6,22 @@
 
 struct SDL_Renderer;
 
+typedef enum game_event {
+    GAME_EVENT_KEY_LEFT,
+    GAME_EVENT_KEY_RIGHT,
+    GAME_EVENT_KEY_UP,
+    GAME_EVENT_KEY_DOWN,
+    GAME_EVENT_KEY_A,
+    GAME_EVENT_KEY_B
+} game_event;
+
 typedef struct engine {
     uint32_t program_id;
 } engine;
 
 void engine_init(engine *e);
 bool engine_update(engine *e);
+void engine_handle_event(engine *e, game_event event);
 void engine_render(engine *e, struct SDL_Renderer *renderer);
 void engine_free(engine *e);
 

@@ -18,7 +18,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     (void)argv;
 
     bitset_t *b = bitset_create();
-    if (b == NULL) {
+    if (!b) {
         return SDL_APP_FAILURE;
     }
     bitset_set(b, 100);
@@ -56,11 +56,38 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     return SDL_APP_CONTINUE;
 }
 
+bool game_event_from_sdl_keycode(const SDL_Keycode code, game_event *event)
+{
+    switch (code) {
+    case SDLK_DOWN:
+        *event = GAME_EVENT_KEY_DOWN;
+        return true;
+    case SDLK_UP:
+        *event = GAME_EVENT_KEY_UP;
+        return true;
+    case SDLK_LEFT:
+        *event = GAME_EVENT_KEY_LEFT;
+        return true;
+    case SDLK_RIGHT:
+        *event = GAME_EVENT_KEY_RIGHT;
+        return true;
+    }
+    return false;
+}
+
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-    (void)appstate;
+    engine *engine = appstate;
     if (event->type == SDL_EVENT_QUIT) {
         return SDL_APP_SUCCESS;
+    }
+    if (event->type == SDL_EVENT_KEY_DOWN) {
+        game_event e;
+        if (!(game_event_from_sdl_keycode(event->key.key, &e))) {
+            SDL_Log("Invalid key %d", event->key.key);
+            return SDL_APP_CONTINUE;
+        }
+        engine_handle_event(engine, e);
     }
     return SDL_APP_CONTINUE;
 }

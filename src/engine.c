@@ -15,14 +15,20 @@ bool engine_update(engine *e)
     return true;
 }
 
-void engine_render(engine *e, SDL_Renderer *renderer)
+void engine_handle_event(engine *e, game_event event)
 {
     (void)e;
+    (void)event;
+}
+
+void engine_render(engine *e, SDL_Renderer *renderer)
+{
+    glUseProgram(e->program_id);
     SDL_RenderClear(renderer);
     SDL_RenderPresent(renderer);
 }
 
 void engine_free(engine *e)
 {
-    (void)e;
+    glDeleteProgram(e->program_id);
 }
