@@ -20,9 +20,9 @@ typedef struct engine {
 } engine;
 
 void engine_init(engine *e);
-bool engine_update(engine *e);
+bool engine_update(engine *e, uint32_t dt);
 void engine_handle_event(engine *e, game_event event);
 void engine_render(engine *e, struct SDL_Renderer *renderer);
-void engine_free(engine *e);
+void engine_deinit(engine *e);
 
 #endif // ENGINE_H

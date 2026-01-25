@@ -3,15 +3,18 @@
 #include "engine.h"
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
+#include <stdint.h>
 
 void engine_init(engine *e)
 {
     e->program_id = glCreateProgram();
+    // todo: load assets and shaders
 }
 
-bool engine_update(engine *e)
+bool engine_update(engine *e, uint32_t dt)
 {
     (void)e;
+    (void)dt;
     return true;
 }
 
@@ -28,7 +31,7 @@ void engine_render(engine *e, SDL_Renderer *renderer)
     SDL_RenderPresent(renderer);
 }
 
-void engine_free(engine *e)
+void engine_deinit(engine *e)
 {
     glDeleteProgram(e->program_id);
 }

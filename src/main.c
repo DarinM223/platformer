@@ -1,7 +1,5 @@
 #include <GL/glew.h>
 
-#include "bitset.h"
-#include "cglm/cglm.h"
 #include "engine.h"
 #include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS
@@ -11,22 +9,12 @@
 static SDL_Window *g_window = NULL;
 static SDL_Renderer *g_renderer = NULL;
 static SDL_GLContext g_context = NULL;
+static uint64_t g_lasttime = 0;
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
     (void)argc;
     (void)argv;
-
-    bitset_t *b = bitset_create();
-    if (!b) {
-        return SDL_APP_FAILURE;
-    }
-    bitset_set(b, 100);
-    bitset_print(b);
-    bitset_free(b);
-
-    vec2 v;
-    glm_vec2_zero(v);
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         return SDL_APP_FAILURE;
@@ -49,6 +37,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         printf("Error initializing GLEW: %s\n", glewGetErrorString(glew_error));
         return SDL_APP_FAILURE;
     }
+
+    g_lasttime = SDL_GetTicks();
 
     static engine engine = {0};
     engine_init(&engine);
@@ -95,7 +85,11 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
     engine *engine = appstate;
-    if (!engine_update(engine)) {
+
+    uint64_t currtime = SDL_GetTicks();
+    uint32_t dt = currtime - g_lasttime;
+    g_lasttime = currtime;
+    if (!engine_update(engine, dt)) {
         return SDL_APP_SUCCESS;
     }
 
@@ -107,6 +101,6 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
     (void)result;
     engine *engine = appstate;
-    engine_free(engine);
+    engine_deinit(engine);
     SDL_GL_DestroyContext(g_context);
 }

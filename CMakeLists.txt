@@ -35,6 +35,7 @@ include_directories(
 file(GLOB_RECURSE sources
   src/main.c
   src/engine.c
+  src/ecs.c
 )
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
