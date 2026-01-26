@@ -4,30 +4,35 @@
 #include "bitset.h"
 #include <stdint.h>
 
-#define MAX_ENTITIES 1000
+#define MAX_ENTITIES (1 << 12)
 #define COMPONENT_FOREACH(C, E, I)                                             \
     for (size_t _keep_ = 1, _i_ = 0;                                           \
          _keep_ && bitset_next_set_bit(&(C)->E##_##bits, &_i_);                \
          _keep_ = !_keep_, _i_++)                                              \
         for (E I = (C)->E##_##list[_i_]; _keep_; _keep_ = !_keep_)
+#define BITSET_SIZE                                                            \
+    ((MAX_ENTITIES + sizeof(uint64_t) * 8 - 1) / (sizeof(uint64_t) * 8))
 
-// #define foreach(item, array) \
-//     for(int keep = 1, \
-//             count = 0,\
-//             size = sizeof (array) / sizeof *(array); \
-//         keep && count != size; \
-//         keep = !keep, count++) \
-//       for(item = (array) + count; keep; keep = !keep)
+// todo: macro for finding index of first 0 bit in bitset
 
 typedef struct position {
-    int32_t x;
-    int32_t y;
+    float x;
+    float y;
+    float vel_x;
+    float vel_y;
 } position;
 
 typedef struct components {
     position position_list[MAX_ENTITIES];
     bitset_t position_bits;
+    bitset_t player_bits;
+    bitset_t gravity_bits;
 } components;
+
+extern components g_components;
+
+void player_system(components *c);
+void gravity_system(components *c);
 
 void components_deinit(components *c);
 
