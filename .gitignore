@@ -1,8 +1,11 @@
 CMakeFiles/
+Testing/
 _deps/
 .cache/
 *.cmake
 CMakeCache.txt
 Makefile
 platformer
+platformer-tests
 compile_commands.json
+test/CommonTests.c

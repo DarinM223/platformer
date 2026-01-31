@@ -13,7 +13,29 @@
 #define BITSET_SIZE                                                            \
     ((MAX_ENTITIES + sizeof(uint64_t) * 8 - 1) / (sizeof(uint64_t) * 8))
 
-// todo: macro for finding index of first 0 bit in bitset
+inline bool bitset_next_unset_bit(const bitset_t *bitset, size_t *i)
+{
+    size_t x = *i / 64;
+    if (x >= bitset->arraysize) {
+        return false;
+    }
+    uint64_t w = ~bitset->array[x];
+    w >>= (*i & 63);
+    if (w != 0) {
+        *i += cbitset_trailing_zeroes(w);
+        return true;
+    }
+    x++;
+    while (x < bitset->arraysize) {
+        w = ~bitset->array[x];
+        if (w != 0) {
+            *i = x * 64 + cbitset_trailing_zeroes(w);
+            return true;
+        }
+        x++;
+    }
+    return false;
+}
 
 typedef struct position {
     float x;

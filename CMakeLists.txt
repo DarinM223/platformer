@@ -44,3 +44,17 @@ set(CMAKE_C_STANDARD 11)
 add_executable(platformer ${sources})
 target_compile_options(platformer PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+
+enable_testing()
+
+set(TestSources
+  test/bitset.c
+)
+create_test_sourcelist(Tests test/CommonTests.c ${TestSources})
+add_executable(platformer-tests ${Tests})
+target_compile_options(platformer-tests PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+foreach(test ${TestSources})
+  get_filename_component(TDir ${test} DIRECTORY)
+  get_filename_component(TName ${test} NAME_WE)
+  add_test(NAME ${TName} COMMAND platformer-tests ${TDir}/${TName})
+endforeach()
