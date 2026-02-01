@@ -33,7 +33,6 @@ include_directories(
   include/
 )
 file(GLOB_RECURSE sources
-  src/main.c
   src/engine.c
   src/ecs.c
 )
@@ -41,9 +40,13 @@ file(GLOB_RECURSE sources
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
 set(CMAKE_C_STANDARD 11)
 
-add_executable(platformer ${sources})
+add_library(platformer-lib ${sources})
+target_compile_options(platformer-lib PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+
+add_executable(platformer src/main.c)
 target_compile_options(platformer PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
-target_link_libraries(platformer PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_link_libraries(platformer PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 
 enable_testing()
 
@@ -53,6 +56,7 @@ set(TestSources
 create_test_sourcelist(Tests test/CommonTests.c ${TestSources})
 add_executable(platformer-tests ${Tests})
 target_compile_options(platformer-tests PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+target_link_libraries(platformer-tests PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 foreach(test ${TestSources})
   get_filename_component(TDir ${test} DIRECTORY)
   get_filename_component(TName ${test} NAME_WE)
