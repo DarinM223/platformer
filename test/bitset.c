@@ -1,4 +1,3 @@
-#undef NDEBUG
 #include "bitset.h"
 #include "ecs.h"
 #include <assert.h>

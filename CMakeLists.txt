@@ -39,13 +39,15 @@ file(GLOB_RECURSE sources
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
 set(CMAKE_C_STANDARD 11)
+# Use this to avoid having to #undef NDEBUG in every file.
+set(CMAKE_BUILD_TYPE Debug)
 
 add_library(platformer-lib ${sources})
-target_compile_options(platformer-lib PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+target_compile_options(platformer-lib PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 
 add_executable(platformer src/main.c)
-target_compile_options(platformer PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
+target_compile_options(platformer PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 
 enable_testing()
