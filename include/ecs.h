@@ -5,11 +5,11 @@
 #include <stdint.h>
 
 #define MAX_ENTITIES (1 << 12)
-#define COMPONENT_FOREACH(C, E, I)                                             \
+#define COMPONENT_FOREACH(C, E, L, I)                                          \
     for (size_t _keep_ = 1, _i_ = 0;                                           \
          _keep_ && bitset_next_set_bit(&(C)->E##_##bits, &_i_);                \
          _keep_ = !_keep_, _i_++)                                              \
-        for (E I = (C)->E##_##list[_i_]; _keep_; _keep_ = !_keep_)
+        for (L *I = &(C)->L##_##list[_i_]; _keep_; _keep_ = !_keep_)
 #define BITSET_SIZE                                                            \
     ((MAX_ENTITIES + sizeof(uint64_t) * 8 - 1) / (sizeof(uint64_t) * 8))
 

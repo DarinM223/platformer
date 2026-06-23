@@ -73,6 +73,9 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     }
     if (event->type == SDL_EVENT_KEY_DOWN) {
         game_event e;
+        if (event->key.key == SDLK_ESCAPE) {
+            return SDL_APP_SUCCESS;
+        }
         if (!(game_event_from_sdl_keycode(event->key.key, &e))) {
             SDL_Log("Invalid key %d", event->key.key);
             return SDL_APP_CONTINUE;
