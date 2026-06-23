@@ -38,10 +38,6 @@ components g_components = {.position_bits = INIT_BITSET(position_bits),
 
 void components_deinit(components *c)
 {
-    COMPONENT_FOREACH(c, position, position, item)
-    {
-        (void)item;
-    }
     free(c->position_bits.array);
     free(c->player_bits.array);
     free(c->gravity_bits.array);

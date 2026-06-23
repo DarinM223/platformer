@@ -12,17 +12,38 @@ void engine_init(engine *e)
     e->program_id = glCreateProgram();
     // todo: load assets and shaders
 
-    // player is first element
-    bitset_set(&g_components.position_bits, 0);
-    g_components.position_list[0] =
-        (position){.x = 100, .y = 100, .vel_x = 0, .vel_y = 0};
-    bitset_set(&g_components.player_bits, 0);
+    // create player
+    size_t player_idx = 0;
+    if (bitset_next_unset_bit(&g_components.position_bits, &player_idx)) {
+        bitset_set(&g_components.position_bits, player_idx);
+        g_components.position_list[player_idx] =
+            (position){.x = 300, .y = 300, .vel_x = 0, .vel_y = 0};
+        bitset_set(&g_components.player_bits, player_idx);
+    }
+
+    const size_t row_size = 7;
+    for (size_t i = 0; i < 10; i++) {
+        size_t rect_idx = 0;
+        if (bitset_next_unset_bit(&g_components.position_bits, &rect_idx)) {
+            bitset_set(&g_components.position_bits, rect_idx);
+            size_t x = i % row_size;
+            size_t y = i / row_size;
+            g_components.position_list[rect_idx] =
+                (position){.x = x * 100, .y = y * 100, .vel_x = 0, .vel_y = 0};
+        }
+    }
+}
+
+void player_system(components *c)
+{
+    (void)c;
 }
 
 bool engine_update(engine *e, uint32_t dt)
 {
     (void)e;
     (void)dt;
+    player_system(&g_components);
     return true;
 }
 
@@ -68,12 +89,13 @@ void engine_render(engine *e, SDL_Renderer *renderer)
     SDL_RenderClear(renderer);
     COMPONENT_FOREACH(&g_components, position, position, item)
     {
-        // TODO: just iterate over player bits like in handle_event
+        SDL_FRect rect = {.x = item->x, .y = item->y, .w = 50, .h = 50};
         if (bitset_get(&g_components.player_bits, _i_)) {
-            SDL_FRect rect = {.x = item->x, .y = item->y, .w = 50, .h = 50};
             SDL_SetRenderDrawColor(renderer, 0, 0, 255, SDL_ALPHA_OPAQUE);
-            SDL_RenderFillRect(renderer, &rect);
+        } else {
+            SDL_SetRenderDrawColor(renderer, 0, 255, 0, SDL_ALPHA_OPAQUE);
         }
+        SDL_RenderFillRect(renderer, &rect);
     }
     SDL_RenderPresent(renderer);
 }
