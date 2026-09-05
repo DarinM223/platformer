@@ -32,23 +32,24 @@ include_directories(
   ${GLEW_INCLUDE_DIRS}
   include/
 )
-file(GLOB_RECURSE sources
-  src/engine.c
-  src/ecs.c
-)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
 set(CMAKE_C_STANDARD 11)
 # Use this to avoid having to #undef NDEBUG in every file.
 set(CMAKE_BUILD_TYPE Debug)
 
-add_library(platformer-lib ${sources})
+add_library(platformer-lib)
 target_compile_options(platformer-lib PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_sources(platformer-lib PRIVATE
+  src/engine.c
+  src/ecs.c
+)
 
-add_executable(platformer src/main.c)
+add_executable(platformer)
 target_compile_options(platformer PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_sources(platformer PUBLIC src/main.c)
 
 enable_testing()
 
@@ -56,9 +57,10 @@ set(TestSources
   test/bitset.c
 )
 create_test_sourcelist(Tests test/CommonTests.c ${TestSources})
-add_executable(platformer-tests ${Tests})
+add_executable(platformer-tests)
 target_compile_options(platformer-tests PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
 target_link_libraries(platformer-tests PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_sources(platformer-tests PUBLIC ${Tests})
 foreach(test ${TestSources})
   get_filename_component(TDir ${test} DIRECTORY)
   get_filename_component(TName ${test} NAME_WE)

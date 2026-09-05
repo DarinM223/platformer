@@ -41,8 +41,7 @@ void player_system(components *c)
 
 bool engine_update(engine *e, uint32_t dt)
 {
-    (void)e;
-    (void)dt;
+    (void)e, (void)dt;
     player_system(&g_components);
     return true;
 }

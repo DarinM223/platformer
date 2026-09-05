@@ -5,6 +5,9 @@ _deps/
 *.cmake
 CMakeCache.txt
 Makefile
+.ninja_deps
+.ninja_log
+build.ninja
 platformer
 platformer-tests
 compile_commands.json

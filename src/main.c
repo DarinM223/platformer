@@ -13,21 +13,14 @@ static uint64_t g_lasttime = 0;
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    (void)argc;
-    (void)argv;
+    (void)argc, (void)argv;
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        return SDL_APP_FAILURE;
-    }
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
-    if (!SDL_CreateWindowAndRenderer("Hello", 640, 480, flags, &g_window,
-                                     &g_renderer)) {
-        return SDL_APP_FAILURE;
-    }
-    if (!(g_context = SDL_GL_CreateContext(g_window))) {
-        return SDL_APP_FAILURE;
-    }
-    if (!SDL_GL_MakeCurrent(g_window, g_context)) {
+    if (!SDL_Init(SDL_INIT_VIDEO) ||
+        !SDL_CreateWindowAndRenderer("Hello", 640, 480, flags, &g_window,
+                                     &g_renderer) ||
+        !(g_context = SDL_GL_CreateContext(g_window)) ||
+        !SDL_GL_MakeCurrent(g_window, g_context)) {
         return SDL_APP_FAILURE;
     }
 
