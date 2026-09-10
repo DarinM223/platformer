@@ -7,10 +7,86 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
-void engine_init(engine *e)
+char *shader_alloc(const char *path)
+{
+    long size = -1L;
+    char *shader = NULL;
+    FILE *fp = fopen(path, "rb");
+    if (!fp) {
+        return NULL;
+    }
+    if (fseek(fp, 0L, SEEK_END)) {
+        goto cleanup_fp;
+    }
+    size = ftell(fp);
+    if (size == -1L || fseek(fp, 0L, SEEK_SET) ||
+        !(shader = malloc(size + 1))) {
+        goto cleanup_fp;
+    }
+    long num_read = fread(shader, sizeof(*shader), size + 1, fp);
+    if (num_read != size + 1) {
+        free(shader);
+        shader = NULL;
+    }
+cleanup_fp:
+    fclose(fp);
+    return shader;
+}
+
+game_error shader_compile(const char *vertex_code, const char *fragment_code,
+                          GLuint *vertex_out, GLuint *fragment_out)
+{
+    game_error err = GAME_SUCCESS;
+    int success;
+    char info_log[512];
+    GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vertex, 1, &vertex_code, NULL);
+    glCompileShader(vertex);
+    if (glGetShaderiv(vertex, GL_COMPILE_STATUS, &success), !success) {
+        glGetShaderInfoLog(vertex, 512, NULL, info_log);
+        printf("Error compiling vertex shader: %s\n", info_log);
+        err = GAME_ERROR_COMPILE_SHADERS;
+        goto cleanup_vertex;
+    }
+
+    GLuint fragment = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fragment, 1, &fragment_code, NULL);
+    glCompileShader(fragment);
+    if (glGetShaderiv(fragment, GL_COMPILE_STATUS, &success), !success) {
+        glGetShaderInfoLog(fragment, 512, NULL, info_log);
+        printf("Error compiling fragment shader: %s\n", info_log);
+        err = GAME_ERROR_COMPILE_SHADERS;
+        goto cleanup_fragment;
+    }
+
+    *vertex_out = vertex;
+    *fragment_out = fragment;
+    return err;
+cleanup_fragment:
+    glDeleteShader(fragment);
+cleanup_vertex:
+    glDeleteShader(vertex);
+    return err;
+}
+
+game_error engine_init(engine *e)
 {
     e->program_id = glCreateProgram();
     // todo: load assets and shaders
+    game_error err = GAME_SUCCESS;
+
+    GLuint vertex, fragment;
+    char *vertex_code = NULL, *fragment_code = NULL;
+    if (!(vertex_code = shader_alloc("shaders/simple_vertex.glsl")) ||
+        !(fragment_code = shader_alloc("shaders/simple_fragment.glsl"))) {
+        printf("Error opening file\n");
+        err = GAME_ERROR_FILE;
+        goto cleanup_shader;
+    }
+    err = shader_compile(vertex_code, fragment_code, &vertex, &fragment);
+cleanup_shader:
+    free(fragment_code);
+    free(vertex_code);
 
     // create player
     size_t player_idx = 0;
@@ -32,6 +108,7 @@ void engine_init(engine *e)
                 (position){.x = x * 100, .y = y * 100, .vel_x = 0, .vel_y = 0};
         }
     }
+    return err;
 }
 
 void player_system(components *c)
