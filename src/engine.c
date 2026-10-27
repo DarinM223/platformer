@@ -24,10 +24,11 @@ char *shader_alloc(const char *path)
         goto cleanup_fp;
     }
     long num_read = fread(shader, sizeof(*shader), size + 1, fp);
-    if (num_read != size + 1) {
+    if (num_read != size) {
         free(shader);
         shader = NULL;
     }
+    shader[size] = '\0';
 cleanup_fp:
     fclose(fp);
     return shader;
@@ -77,8 +78,8 @@ game_error engine_init(engine *e)
 
     GLuint vertex, fragment;
     char *vertex_code = NULL, *fragment_code = NULL;
-    if (!(vertex_code = shader_alloc("shaders/simple_vertex.glsl")) ||
-        !(fragment_code = shader_alloc("shaders/simple_fragment.glsl"))) {
+    if (!(vertex_code = shader_alloc("./shaders/simple.vert")) ||
+        !(fragment_code = shader_alloc("./shaders/simple.frag"))) {
         printf("Error opening file\n");
         err = GAME_ERROR_FILE;
         goto cleanup_shader;
