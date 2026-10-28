@@ -1,5 +1,6 @@
 #include <GL/glew.h>
 
+#include "SDL3/SDL_events.h"
 #include "engine.h"
 #include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS
@@ -39,7 +40,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     return SDL_APP_CONTINUE;
 }
 
-bool game_event_from_sdl_keycode(const SDL_Keycode code, game_event *event)
+bool game_event_from_sdl_keycode(SDL_Keycode const code, game_event *event)
 {
     switch (code) {
     case SDLK_DOWN:
@@ -61,10 +62,11 @@ bool game_event_from_sdl_keycode(const SDL_Keycode code, game_event *event)
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
     engine *engine = appstate;
-    if (event->type == SDL_EVENT_QUIT) {
+    switch (event->type) {
+    case SDL_EVENT_QUIT:
         return SDL_APP_SUCCESS;
-    }
-    if (event->type == SDL_EVENT_KEY_DOWN) {
+    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_KEY_DOWN: {
         game_event e;
         if (event->key.key == SDLK_ESCAPE) {
             return SDL_APP_SUCCESS;
@@ -73,9 +75,12 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
             SDL_Log("Invalid key %d", event->key.key);
             return SDL_APP_CONTINUE;
         }
-        engine_handle_event(engine, e);
+        engine_handle_event(engine, e, event->type == SDL_EVENT_KEY_DOWN);
+        return SDL_APP_CONTINUE;
     }
-    return SDL_APP_CONTINUE;
+    default:
+        return SDL_APP_CONTINUE;
+    }
 }
 
 SDL_AppResult SDL_AppIterate(void *appstate)

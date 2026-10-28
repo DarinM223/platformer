@@ -9,7 +9,7 @@
 
 int test_bitset(void)
 {
-    const size_t size = 1024;
+    size_t const size = 1024;
     signal(SIGABRT, exit);
     bitset_t *bits = bitset_create_with_capacity(size);
     assert(bits != NULL && "allocation failed");

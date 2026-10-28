@@ -13,7 +13,7 @@
 #define BITSET_SIZE                                                            \
     ((MAX_ENTITIES + sizeof(uint64_t) * 8 - 1) / (sizeof(uint64_t) * 8))
 
-bool bitset_next_unset_bit(const bitset_t *bitset, size_t *i);
+bool bitset_next_unset_bit(bitset_t const *bitset, size_t *i);
 
 typedef struct position {
     float x;
@@ -30,9 +30,6 @@ typedef struct components {
 } components;
 
 extern components g_components;
-
-void player_system(components *c);
-void gravity_system(components *c);
 
 void components_deinit(components *c);
 

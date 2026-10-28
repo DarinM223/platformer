@@ -7,7 +7,7 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
-char *shader_alloc(const char *path)
+char *shader_alloc(char const *path)
 {
     long size = -1L;
     char *shader = NULL;
@@ -34,7 +34,7 @@ cleanup_fp:
     return shader;
 }
 
-game_error shader_compile(const char *vertex_code, const char *fragment_code,
+game_error shader_compile(char const *vertex_code, char const *fragment_code,
                           GLuint *vertex_out, GLuint *fragment_out)
 {
     game_error err = GAME_SUCCESS;
@@ -98,11 +98,15 @@ cleanup_shader:
         bitset_set(&g_components.player_bits, player_idx);
     }
 
-    const size_t row_size = 7;
+    size_t const row_size = 7;
     for (size_t i = 0; i < 10; i++) {
         size_t rect_idx = 0;
         if (bitset_next_unset_bit(&g_components.position_bits, &rect_idx)) {
             bitset_set(&g_components.position_bits, rect_idx);
+            // Randomly set a rectangle to have gravity.
+            if (SDL_rand(3) == 0) {
+                bitset_set(&g_components.gravity_bits, rect_idx);
+            }
             size_t x = i % row_size;
             size_t y = i / row_size;
             g_components.position_list[rect_idx] =
@@ -112,51 +116,53 @@ cleanup_shader:
     return err;
 }
 
-void player_system(components *c)
+void player_system(components *c, float vel_x, float vel_y, uint32_t dt)
 {
-    (void)c;
+    (void)dt;
+    COMPONENT_FOREACH(c, player, position, item)
+    {
+        item->vel_x = vel_x;
+        item->vel_y = vel_y;
+    }
+}
+
+void gravity_system(components *c, uint32_t dt)
+{
+    float const dv = 9.8 / 1000;
+    COMPONENT_FOREACH(c, gravity, position, item)
+    {
+        item->vel_y += dv * dt;
+    }
+}
+
+void general_system(components *c, uint32_t dt)
+{
+    COMPONENT_FOREACH(c, position, position, item)
+    {
+        item->x += item->vel_x * dt;
+        item->y += item->vel_y * dt;
+    }
 }
 
 bool engine_update(engine *e, uint32_t dt)
 {
-    (void)e, (void)dt;
-    player_system(&g_components);
+    // Get velocity from keyboard and set the velocity of all player components.
+    float const velocity = 0.5;
+    float vel_x = e->events[GAME_EVENT_KEY_LEFT]    ? -velocity
+                  : e->events[GAME_EVENT_KEY_RIGHT] ? velocity
+                                                    : 0;
+    float vel_y = e->events[GAME_EVENT_KEY_UP]     ? -velocity
+                  : e->events[GAME_EVENT_KEY_DOWN] ? velocity
+                                                   : 0;
+    player_system(&g_components, vel_x, vel_y, dt);
+    gravity_system(&g_components, dt);
+    general_system(&g_components, dt);
     return true;
 }
 
-void engine_handle_event(engine *e, game_event event)
+void engine_handle_event(engine *e, game_event event, bool keyup)
 {
-    (void)e;
-    switch (event) {
-    case GAME_EVENT_KEY_LEFT:
-        COMPONENT_FOREACH(&g_components, player, position, item)
-        {
-            item->x--;
-        }
-        break;
-    case GAME_EVENT_KEY_RIGHT:
-        COMPONENT_FOREACH(&g_components, player, position, item)
-        {
-            item->x++;
-        }
-        break;
-    case GAME_EVENT_KEY_UP:
-        COMPONENT_FOREACH(&g_components, player, position, item)
-        {
-            item->y--;
-        }
-        break;
-    case GAME_EVENT_KEY_DOWN:
-        COMPONENT_FOREACH(&g_components, player, position, item)
-        {
-            item->y++;
-        }
-        break;
-    case GAME_EVENT_KEY_A:
-        break;
-    case GAME_EVENT_KEY_B:
-        break;
-    }
+    e->events[event] = keyup;
 }
 
 void engine_render(engine *e, SDL_Renderer *renderer)

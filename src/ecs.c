@@ -4,7 +4,7 @@
 #define INIT_BITSET(T)                                                         \
     {.array = T##_arr, .arraysize = BITSET_SIZE, .capacity = BITSET_SIZE}
 
-bool bitset_next_unset_bit(const bitset_t *bitset, size_t *i)
+bool bitset_next_unset_bit(bitset_t const *bitset, size_t *i)
 {
     size_t x = *i / 64;
     if (x >= bitset->arraysize) {

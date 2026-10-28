@@ -18,16 +18,18 @@ typedef enum game_event {
     GAME_EVENT_KEY_UP,
     GAME_EVENT_KEY_DOWN,
     GAME_EVENT_KEY_A,
-    GAME_EVENT_KEY_B
+    GAME_EVENT_KEY_B,
+    GAME_EVENT_SIZE,
 } game_event;
 
 typedef struct engine {
     uint32_t program_id;
+    bool events[GAME_EVENT_SIZE];
 } engine;
 
 game_error engine_init(engine *e);
 bool engine_update(engine *e, uint32_t dt);
-void engine_handle_event(engine *e, game_event event);
+void engine_handle_event(engine *e, game_event event, bool keyup);
 void engine_render(engine *e, struct SDL_Renderer *renderer);
 void engine_deinit(engine *e);
 
