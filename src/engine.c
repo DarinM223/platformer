@@ -3,72 +3,13 @@
 #include "bitset.h"
 #include "ecs.h"
 #include "engine.h"
+#include "shader.h"
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
-char *shader_alloc(char const *path)
-{
-    long size = -1L;
-    char *shader = NULL;
-    FILE *fp = fopen(path, "rb");
-    if (!fp) {
-        return NULL;
-    }
-    if (fseek(fp, 0L, SEEK_END)) {
-        goto cleanup_fp;
-    }
-    size = ftell(fp);
-    if (size == -1L || fseek(fp, 0L, SEEK_SET) ||
-        !(shader = malloc(size + 1))) {
-        goto cleanup_fp;
-    }
-    long num_read = fread(shader, sizeof(*shader), size + 1, fp);
-    if (num_read != size) {
-        free(shader);
-        shader = NULL;
-    }
-    shader[size] = '\0';
-cleanup_fp:
-    fclose(fp);
-    return shader;
-}
-
-game_error shader_compile(char const *vertex_code, char const *fragment_code,
-                          GLuint *vertex_out, GLuint *fragment_out)
-{
-    game_error err = GAME_SUCCESS;
-    int success;
-    char info_log[512];
-    GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex, 1, &vertex_code, NULL);
-    glCompileShader(vertex);
-    if (glGetShaderiv(vertex, GL_COMPILE_STATUS, &success), !success) {
-        glGetShaderInfoLog(vertex, 512, NULL, info_log);
-        printf("Error compiling vertex shader: %s\n", info_log);
-        err = GAME_ERROR_COMPILE_SHADERS;
-        goto cleanup_vertex;
-    }
-
-    GLuint fragment = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment, 1, &fragment_code, NULL);
-    glCompileShader(fragment);
-    if (glGetShaderiv(fragment, GL_COMPILE_STATUS, &success), !success) {
-        glGetShaderInfoLog(fragment, 512, NULL, info_log);
-        printf("Error compiling fragment shader: %s\n", info_log);
-        err = GAME_ERROR_COMPILE_SHADERS;
-        goto cleanup_fragment;
-    }
-
-    *vertex_out = vertex;
-    *fragment_out = fragment;
-    return err;
-cleanup_fragment:
-    glDeleteShader(fragment);
-cleanup_vertex:
-    glDeleteShader(vertex);
-    return err;
-}
+#define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
+#define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
 
 game_error engine_init(engine *e)
 {
@@ -135,12 +76,14 @@ void gravity_system(components *c, uint32_t dt)
     }
 }
 
-void general_system(components *c, uint32_t dt)
+void general_system(engine *e, components *c, uint32_t dt)
 {
     COMPONENT_FOREACH(c, position, position, item)
     {
         item->x += item->vel_x * dt;
+        item->x = MAX(0, MIN(item->x, e->window_width));
         item->y += item->vel_y * dt;
+        item->y = MAX(0, MIN(item->y, e->window_height));
     }
 }
 
@@ -156,7 +99,7 @@ bool engine_update(engine *e, uint32_t dt)
                                                    : 0;
     player_system(&g_components, vel_x, vel_y, dt);
     gravity_system(&g_components, dt);
-    general_system(&g_components, dt);
+    general_system(e, &g_components, dt);
     return true;
 }
 

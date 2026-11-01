@@ -12,13 +12,17 @@ static SDL_Renderer *g_renderer = NULL;
 static SDL_GLContext g_context = NULL;
 static uint64_t g_lasttime = 0;
 
+#define WINDOW_INIT_WIDTH 640
+#define WINDOW_INIT_HEIGHT 480
+
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
     (void)argc, (void)argv;
 
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
-        !SDL_CreateWindowAndRenderer("Hello", 640, 480, flags, &g_window,
+        !SDL_CreateWindowAndRenderer("Hello", WINDOW_INIT_WIDTH,
+                                     WINDOW_INIT_HEIGHT, flags, &g_window,
                                      &g_renderer) ||
         !(g_context = SDL_GL_CreateContext(g_window)) ||
         !SDL_GL_MakeCurrent(g_window, g_context)) {
@@ -34,7 +38,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 
     g_lasttime = SDL_GetTicks();
 
-    static engine engine = {0};
+    static engine engine = {.window_width = WINDOW_INIT_WIDTH,
+                            .window_height = WINDOW_INIT_HEIGHT};
     engine_init(&engine);
     *appstate = &engine;
     return SDL_APP_CONTINUE;
@@ -76,6 +81,11 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
             return SDL_APP_CONTINUE;
         }
         engine_handle_event(engine, e, event->type == SDL_EVENT_KEY_DOWN);
+        return SDL_APP_CONTINUE;
+    }
+    case SDL_EVENT_WINDOW_RESIZED: {
+        engine->window_width = event->window.data1;
+        engine->window_height = event->window.data2;
         return SDL_APP_CONTINUE;
     }
     default:

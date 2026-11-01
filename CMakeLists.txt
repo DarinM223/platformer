@@ -37,6 +37,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,leak,undefined")
 set(CMAKE_C_STANDARD 11)
 # Use this to avoid having to #undef NDEBUG in every file.
 set(CMAKE_BUILD_TYPE Debug)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(platformer-lib)
 target_compile_options(platformer-lib PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
@@ -44,6 +45,7 @@ target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LI
 target_sources(platformer-lib PRIVATE
   src/engine.c
   src/ecs.c
+  src/shader.c
 )
 
 add_executable(platformer)

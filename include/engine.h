@@ -24,6 +24,8 @@ typedef enum game_event {
 
 typedef struct engine {
     uint32_t program_id;
+    int32_t window_width;
+    int32_t window_height;
     bool events[GAME_EVENT_SIZE];
 } engine;
 
