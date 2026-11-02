@@ -2,6 +2,7 @@
 #define ENGINE_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 struct SDL_Renderer;
@@ -26,6 +27,7 @@ typedef struct engine {
     uint32_t program_id;
     int32_t window_width;
     int32_t window_height;
+    size_t camera_idx;
     bool events[GAME_EVENT_SIZE];
 } engine;
 
