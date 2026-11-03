@@ -60,6 +60,12 @@ bool game_event_from_sdl_keycode(SDL_Keycode const code, game_event *event)
     case SDLK_RIGHT:
         *event = GAME_EVENT_KEY_RIGHT;
         return true;
+    case SDLK_Z:
+        *event = GAME_EVENT_KEY_A;
+        return true;
+    case SDLK_X:
+        *event = GAME_EVENT_KEY_B;
+        return true;
     }
     return false;
 }

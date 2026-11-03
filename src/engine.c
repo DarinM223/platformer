@@ -37,6 +37,7 @@ cleanup_shader:
         g_components.position_list[player_idx] =
             (position){.x = 300, .y = 300, .vel_x = 0, .vel_y = 0};
         bitset_set(&g_components.player_bits, player_idx);
+        bitset_set(&g_components.gravity_bits, player_idx);
     }
 
     // create camera
@@ -66,15 +67,26 @@ cleanup_shader:
     return err;
 }
 
-void player_system(engine *e, components *c, float vel_x, float vel_y,
-                   uint32_t dt)
+void player_system(engine *e, components *c, uint32_t dt)
 {
     (void)dt;
     position *camera = &g_components.position_list[e->camera_idx];
+    bool jump = e->events[GAME_EVENT_KEY_A];
+    e->events[GAME_EVENT_KEY_A] = false;
     COMPONENT_FOREACH(c, player, position, item)
     {
-        item->vel_x = vel_x;
-        item->vel_y = vel_y;
+        // Get velocity from keyboard and set the velocity of all player
+        // components.
+        item->vel_x = e->events[GAME_EVENT_KEY_LEFT]    ? -0.5
+                      : e->events[GAME_EVENT_KEY_RIGHT] ? 0.5
+                                                        : 0.;
+        // Jump if not jumping already.
+        // TODO: turn off jumping flag when colliding the lower part
+        // of the sprite with an object.
+        if (jump && !bitset_get(&c->jumping_bits, _i_)) {
+            bitset_set(&c->jumping_bits, _i_);
+            item->vel_y = -2.5;
+        }
         camera->vel_x = item->vel_x;
         camera->vel_y = item->vel_y;
     }
@@ -96,21 +108,16 @@ void general_system(engine *e, components *c, uint32_t dt)
         item->x += item->vel_x * dt;
         item->x = MAX(0, MIN(item->x, e->window_width));
         item->y += item->vel_y * dt;
+        if (item->y > e->window_height) {
+            bitset_set_to_value(&c->jumping_bits, _i_, false);
+        }
         item->y = MAX(0, MIN(item->y, e->window_height));
     }
 }
 
 bool engine_update(engine *e, uint32_t dt)
 {
-    // Get velocity from keyboard and set the velocity of all player components.
-    float const velocity = 0.5;
-    float vel_x = e->events[GAME_EVENT_KEY_LEFT]    ? -velocity
-                  : e->events[GAME_EVENT_KEY_RIGHT] ? velocity
-                                                    : 0;
-    float vel_y = e->events[GAME_EVENT_KEY_UP]     ? -velocity
-                  : e->events[GAME_EVENT_KEY_DOWN] ? velocity
-                                                   : 0;
-    player_system(e, &g_components, vel_x, vel_y, dt);
+    player_system(e, &g_components, dt);
     gravity_system(&g_components, dt);
     general_system(e, &g_components, dt);
     return true;

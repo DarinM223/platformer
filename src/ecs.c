@@ -31,14 +31,19 @@ bool bitset_next_unset_bit(bitset_t const *bitset, size_t *i)
 static uint64_t position_bits_arr[BITSET_SIZE];
 static uint64_t player_bits_arr[BITSET_SIZE];
 static uint64_t gravity_bits_arr[BITSET_SIZE];
+static uint64_t jumping_bits_arr[BITSET_SIZE];
 
-components g_components = {.position_bits = INIT_BITSET(position_bits),
-                           .player_bits = INIT_BITSET(player_bits),
-                           .gravity_bits = INIT_BITSET(gravity_bits)};
+components g_components = {
+    .position_bits = INIT_BITSET(position_bits),
+    .player_bits = INIT_BITSET(player_bits),
+    .gravity_bits = INIT_BITSET(gravity_bits),
+    .jumping_bits = INIT_BITSET(jumping_bits),
+};
 
 void components_deinit(components *c)
 {
     free(c->position_bits.array);
     free(c->player_bits.array);
     free(c->gravity_bits.array);
+    free(c->jumping_bits.array);
 }

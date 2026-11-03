@@ -27,6 +27,7 @@ typedef struct components {
     bitset_t position_bits;
     bitset_t player_bits;
     bitset_t gravity_bits;
+    bitset_t jumping_bits;
 } components;
 
 extern components g_components;
