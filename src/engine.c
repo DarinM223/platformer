@@ -6,10 +6,74 @@
 #include "shader.h"
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
+#include <SDL3_image/SDL_image.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
+
+#define TILE_WIDTH 32
+#define TILE_HEIGHT 32
+
+const int32_t mapping[][2] = {
+    ['G'] = {0, 32},  ['['] = {0, 96},   [']'] = {128, 96}, ['='] = {64, 224},
+    ['D'] = {64, 96}, ['~'] = {416, 32}, ['w'] = {416, 96}, ['^'] = {736, 32},
+};
+
+int tilemap_load(components *c, char const *tile_path, char const *map_path,
+                 int32_t tile_width, int32_t tile_height)
+{
+    SDL_Surface *surface = IMG_Load(tile_path);
+    if (!surface) {
+        return 1;
+    }
+
+    FILE *fp = fopen(map_path, "rb");
+    if (!fp) {
+        SDL_DestroySurface(surface);
+        return 1;
+    }
+    char buf[256];
+    size_t tile_idx = 0;
+    float x = 0;
+    float y = 0;
+    while (fgets(buf, 256, fp)) {
+        // Load sprites from surface at the given location.
+        for (size_t i = 0; i < strlen(buf); ++i) {
+            char tile = buf[i];
+            int32_t sprite_x, sprite_y;
+            if (tile == ' ') {
+                continue;
+            } else if (tile == '\r' || tile == '\n') {
+                break;
+            }
+            printf("Tile: %c\n", tile);
+            // Load tile sprite rect from tile number.
+            // If tile doesn't exist (both zeroed), then skip the tile.
+            if ((sprite_x = mapping[(int32_t)tile][0]) &&
+                (sprite_y = mapping[(int32_t)tile][1]) &&
+                bitset_next_unset_bit(&c->position_bits, &tile_idx)) {
+                bitset_set(&c->position_bits, tile_idx);
+                c->position_list[tile_idx] =
+                    (position){.x = x, .y = y, .vel_x = 0, .vel_y = 0};
+                c->sprite_list[tile_idx] = (struct sprite){
+                    .image = surface,
+                    .clip = {.x = sprite_x,
+                             .y = sprite_y,
+                             .w = tile_width,
+                             .h = tile_height},
+                };
+                bitset_set(&c->sprite_bits, tile_idx);
+            }
+            x += tile_width;
+        }
+        x = 0;
+        y += tile_height;
+    }
+    fclose(fp);
+    return 0;
+}
 
 game_error engine_init(engine *e)
 {
@@ -29,6 +93,11 @@ game_error engine_init(engine *e)
 cleanup_shader:
     free(fragment_code);
     free(vertex_code);
+
+    if (!err) {
+        err = tilemap_load(&g_components, "resources/tiles.jpg",
+                           "resources/map1.txt", TILE_WIDTH, TILE_HEIGHT);
+    }
 
     // create player
     size_t player_idx = 0;
@@ -136,8 +205,8 @@ void engine_render(engine *e, SDL_Renderer *renderer)
     SDL_RenderClear(renderer);
     COMPONENT_FOREACH(&g_components, position, position, item)
     {
-        SDL_FRect rect = {.x = item->x - camera.x + e->window_width / 2,
-                          .y = item->y - camera.y + e->window_height / 2,
+        SDL_FRect rect = {.x = item->x - camera.x + (float)e->window_width / 2,
+                          .y = item->y - camera.y + (float)e->window_height / 2,
                           .w = 50,
                           .h = 50};
         if (_i_ == e->camera_idx) {

@@ -2,6 +2,7 @@
 #define ECS_H
 
 #include "bitset.h"
+#include <SDL3/SDL.h>
 #include <stdint.h>
 
 #define MAX_ENTITIES (1 << 12)
@@ -22,12 +23,19 @@ typedef struct position {
     float vel_y;
 } position;
 
+typedef struct sprite {
+    SDL_Surface *image;
+    SDL_Rect clip;
+} sprite;
+
 typedef struct components {
     position position_list[MAX_ENTITIES];
     bitset_t position_bits;
     bitset_t player_bits;
     bitset_t gravity_bits;
     bitset_t jumping_bits;
+    sprite sprite_list[MAX_ENTITIES];
+    bitset_t sprite_bits;
 } components;
 
 extern components g_components;

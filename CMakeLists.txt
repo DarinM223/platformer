@@ -11,6 +11,13 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(SDL3)
 
 FetchContent_Declare(
+  SDL3_image
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL_image
+  GIT_TAG 0891fc30428b518e7d018677bd6fa95c1a50f4c6 # 3.4.8
+)
+FetchContent_MakeAvailable(SDL3_image)
+
+FetchContent_Declare(
   cbitset
   GIT_REPOSITORY https://github.com/lemire/cbitset
   GIT_TAG fb81e1529fbdf68e43bb7c6b255f7ac35b3328da # 0.3.0
@@ -41,7 +48,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(platformer-lib)
 target_compile_options(platformer-lib PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
-target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_link_libraries(platformer-lib PRIVATE SDL3::SDL3 SDL3_image::SDL3_image cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 target_sources(platformer-lib PRIVATE
   src/engine.c
   src/ecs.c
@@ -50,7 +57,7 @@ target_sources(platformer-lib PRIVATE
 
 add_executable(platformer)
 target_compile_options(platformer PUBLIC -O2 -Wall -Wextra -Werror -Wpedantic -g)
-target_link_libraries(platformer PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_link_libraries(platformer PRIVATE platformer-lib SDL3::SDL3 SDL3_image::SDL3_image cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 target_sources(platformer PUBLIC src/main.c)
 
 enable_testing()
@@ -61,7 +68,7 @@ set(TestSources
 create_test_sourcelist(Tests test/CommonTests.c ${TestSources})
 add_executable(platformer-tests)
 target_compile_options(platformer-tests PUBLIC -Wall -Wextra -Werror -Wpedantic -g)
-target_link_libraries(platformer-tests PRIVATE platformer-lib SDL3::SDL3 cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
+target_link_libraries(platformer-tests PRIVATE platformer-lib SDL3::SDL3 SDL3_image::SDL3_image cbitset cglm ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES})
 target_sources(platformer-tests PUBLIC ${Tests})
 foreach(test ${TestSources})
   get_filename_component(TDir ${test} DIRECTORY)
