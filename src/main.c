@@ -40,7 +40,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 
     static engine engine = {.window_width = WINDOW_INIT_WIDTH,
                             .window_height = WINDOW_INIT_HEIGHT};
-    engine_init(&engine);
+    engine_init(&engine, g_renderer);
     *appstate = &engine;
     return SDL_APP_CONTINUE;
 }

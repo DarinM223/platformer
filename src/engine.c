@@ -13,25 +13,19 @@
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
 
-#define TILE_WIDTH 32
-#define TILE_HEIGHT 32
+#define TILE_WIDTH 45
+#define TILE_HEIGHT 45
 
 const int32_t mapping[][2] = {
-    ['G'] = {0, 32},  ['['] = {0, 96},   [']'] = {128, 96}, ['='] = {64, 224},
-    ['D'] = {64, 96}, ['~'] = {416, 32}, ['w'] = {416, 96}, ['^'] = {736, 32},
+    ['G'] = {0, 45},   ['['] = {518, 138}, [']'] = {0, 138},  ['='] = {236, 493},
+    ['D'] = {94, 303}, ['~'] = {565, 45},  ['w'] = {565, 90}, ['^'] = {1028, 45},
 };
 
-int tilemap_load(components *c, char const *tile_path, char const *map_path,
+int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
                  int32_t tile_width, int32_t tile_height)
 {
-    SDL_Surface *surface = IMG_Load(tile_path);
-    if (!surface) {
-        return 1;
-    }
-
     FILE *fp = fopen(map_path, "rb");
     if (!fp) {
-        SDL_DestroySurface(surface);
         return 1;
     }
     char buf[256];
@@ -42,23 +36,23 @@ int tilemap_load(components *c, char const *tile_path, char const *map_path,
         // Load sprites from surface at the given location.
         for (size_t i = 0; i < strlen(buf); ++i) {
             char tile = buf[i];
-            int32_t sprite_x, sprite_y;
             if (tile == ' ') {
                 continue;
             } else if (tile == '\r' || tile == '\n') {
                 break;
             }
-            printf("Tile: %c\n", tile);
+            printf("Tile: %c X: %f Y: %f\n", tile, x, y);
+            int32_t sprite_x = mapping[(int32_t)tile][0];
+            int32_t sprite_y = mapping[(int32_t)tile][1];
             // Load tile sprite rect from tile number.
             // If tile doesn't exist (both zeroed), then skip the tile.
-            if ((sprite_x = mapping[(int32_t)tile][0]) &&
-                (sprite_y = mapping[(int32_t)tile][1]) &&
+            if ((sprite_x || sprite_y) &&
                 bitset_next_unset_bit(&c->position_bits, &tile_idx)) {
                 bitset_set(&c->position_bits, tile_idx);
                 c->position_list[tile_idx] =
                     (position){.x = x, .y = y, .vel_x = 0, .vel_y = 0};
                 c->sprite_list[tile_idx] = (struct sprite){
-                    .image = surface,
+                    .texture = texture,
                     .clip = {.x = sprite_x,
                              .y = sprite_y,
                              .w = tile_width,
@@ -75,7 +69,7 @@ int tilemap_load(components *c, char const *tile_path, char const *map_path,
     return 0;
 }
 
-game_error engine_init(engine *e)
+game_error engine_init(engine *e, SDL_Renderer *renderer)
 {
     e->program_id = glCreateProgram();
     // todo: load assets and shaders
@@ -89,14 +83,29 @@ game_error engine_init(engine *e)
         err = GAME_ERROR_FILE;
         goto cleanup_shader;
     }
-    err = shader_compile(vertex_code, fragment_code, &vertex, &fragment);
+    err = !shader_compile(vertex_code, fragment_code, &vertex, &fragment);
 cleanup_shader:
     free(fragment_code);
     free(vertex_code);
 
+    SDL_Surface *surface = IMG_Load("resources/tiles.jpg");
+    if (!surface) {
+        return GAME_ERROR_LOAD_SPRITESHEET;
+    }
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_DestroySurface(surface);
+    if (!texture) {
+        return GAME_ERROR_LOAD_SPRITESHEET;
+    }
+    e->tilesheet = texture;
+
     if (!err) {
-        err = tilemap_load(&g_components, "resources/tiles.jpg",
-                           "resources/map1.txt", TILE_WIDTH, TILE_HEIGHT);
+        printf("Loading tiles\n");
+        if ((err = tilemap_load(&g_components, texture, "resources/map1.txt",
+                                TILE_WIDTH, TILE_HEIGHT))) {
+            SDL_DestroyTexture(texture);
+            return GAME_ERROR_LOAD_TILEMAP;
+        }
     }
 
     // create player
@@ -104,9 +113,14 @@ cleanup_shader:
     if (bitset_next_unset_bit(&g_components.position_bits, &player_idx)) {
         bitset_set(&g_components.position_bits, player_idx);
         g_components.position_list[player_idx] =
-            (position){.x = 300, .y = 300, .vel_x = 0, .vel_y = 0};
+            (position){.x = 300, .y = -100, .vel_x = 0, .vel_y = 0};
         bitset_set(&g_components.player_bits, player_idx);
         bitset_set(&g_components.gravity_bits, player_idx);
+        bitset_set(&g_components.sprite_bits, player_idx);
+        g_components.sprite_list[player_idx] = (sprite){
+            .texture = e->tilesheet,
+            .clip = {.x = 0, .y = 45, .w = TILE_WIDTH, .h = TILE_HEIGHT},
+        };
     }
 
     // create camera
@@ -114,7 +128,7 @@ cleanup_shader:
     if (bitset_next_unset_bit(&g_components.position_bits, &camera_idx)) {
         bitset_set(&g_components.position_bits, camera_idx);
         g_components.position_list[camera_idx] =
-            (position){.x = 300, .y = 300, .vel_x = 0, .vel_y = 0};
+            (position){.x = 300, .y = -100, .vel_x = 0, .vel_y = 0};
         e->camera_idx = camera_idx;
     }
 
@@ -131,6 +145,11 @@ cleanup_shader:
             size_t y = i / row_size;
             g_components.position_list[rect_idx] =
                 (position){.x = x * 100, .y = y * 100, .vel_x = 0, .vel_y = 0};
+            bitset_set(&g_components.sprite_bits, rect_idx);
+            g_components.sprite_list[rect_idx] = (sprite){
+                .texture = NULL,
+                .clip = {.w = TILE_WIDTH, .h = TILE_HEIGHT},
+            };
         }
     }
     return err;
@@ -175,12 +194,19 @@ void general_system(engine *e, components *c, uint32_t dt)
     COMPONENT_FOREACH(c, position, position, item)
     {
         item->x += item->vel_x * dt;
-        item->x = MAX(0, MIN(item->x, e->window_width));
         item->y += item->vel_y * dt;
         if (item->y > e->window_height) {
             bitset_set_to_value(&c->jumping_bits, _i_, false);
         }
-        item->y = MAX(0, MIN(item->y, e->window_height));
+        if (_i_ == e->camera_idx) {
+            item->x = MAX(0, MIN(item->x, e->window_width));
+            item->y = MIN(item->y, e->window_height);
+        }
+    }
+    COMPONENT_FOREACH(c, player, position, item)
+    {
+        item->x = MAX(0, MIN(item->x, e->window_width));
+        item->y = MIN(item->y, e->window_height);
     }
 }
 
@@ -203,26 +229,27 @@ void engine_render(engine *e, SDL_Renderer *renderer)
     glUseProgram(e->program_id);
     SDL_SetRenderDrawColor(renderer, 255, 0, 0, SDL_ALPHA_OPAQUE);
     SDL_RenderClear(renderer);
-    COMPONENT_FOREACH(&g_components, position, position, item)
+    COMPONENT_FOREACH(&g_components, sprite, sprite, item)
     {
-        SDL_FRect rect = {.x = item->x - camera.x + (float)e->window_width / 2,
-                          .y = item->y - camera.y + (float)e->window_height / 2,
-                          .w = 50,
-                          .h = 50};
-        if (_i_ == e->camera_idx) {
-            continue;
-        }
-        if (bitset_get(&g_components.player_bits, _i_)) {
-            SDL_SetRenderDrawColor(renderer, 0, 0, 255, SDL_ALPHA_OPAQUE);
+        position pos = g_components.position_list[_i_];
+        SDL_FRect rect = {.x = pos.x - camera.x + (float)e->window_width / 2,
+                          .y = pos.y - camera.y + (float)e->window_height / 2,
+                          .w = item->clip.w,
+                          .h = item->clip.h};
+        if (item->texture) {
+            SDL_FRect clip = {0};
+            SDL_RectToFRect(&item->clip, &clip);
+            SDL_RenderTexture(renderer, item->texture, &clip, &rect);
         } else {
             SDL_SetRenderDrawColor(renderer, 0, 255, 0, SDL_ALPHA_OPAQUE);
+            SDL_RenderFillRect(renderer, &rect);
         }
-        SDL_RenderFillRect(renderer, &rect);
     }
     SDL_RenderPresent(renderer);
 }
 
 void engine_deinit(engine *e)
 {
+    SDL_DestroyTexture(e->tilesheet);
     glDeleteProgram(e->program_id);
 }

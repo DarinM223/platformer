@@ -24,7 +24,7 @@ typedef struct position {
 } position;
 
 typedef struct sprite {
-    SDL_Surface *image;
+    SDL_Texture *texture;
     SDL_Rect clip;
 } sprite;
 

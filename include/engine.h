@@ -1,6 +1,7 @@
 #ifndef ENGINE_H
 #define ENGINE_H
 
+#include <SDL3/SDL.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -11,6 +12,8 @@ typedef enum game_error {
     GAME_SUCCESS = 0,
     GAME_ERROR_FILE,
     GAME_ERROR_COMPILE_SHADERS,
+    GAME_ERROR_LOAD_SPRITESHEET,
+    GAME_ERROR_LOAD_TILEMAP,
 } game_error;
 
 typedef enum game_event {
@@ -28,10 +31,11 @@ typedef struct engine {
     int32_t window_width;
     int32_t window_height;
     size_t camera_idx;
+    SDL_Texture *tilesheet;
     bool events[GAME_EVENT_SIZE];
 } engine;
 
-game_error engine_init(engine *e);
+game_error engine_init(engine *e, struct SDL_Renderer *renderer);
 bool engine_update(engine *e, uint32_t dt);
 void engine_handle_event(engine *e, game_event event, bool keyup);
 void engine_render(engine *e, struct SDL_Renderer *renderer);

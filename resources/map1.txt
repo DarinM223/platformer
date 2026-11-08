@@ -1,0 +1,9 @@
+. . . . . . . . . . . . . . . . . . . .
+. . . . . . . = = = . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . .
+. . [ G G ] . . . . . . . . [ G G ] . .
+. . D D D D . . . ^ ^ . . . D D D D . .
+[ G D D D D G G G G G G G G D D D D G ]
+D D D D D D D D D D D D D D D D D D D D
+D D D D D D D ~ ~ ~ ~ ~ ~ D D D D D D D
+D D D D D D D w w w w w w D D D D D D D
