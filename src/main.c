@@ -1,6 +1,5 @@
 #include <GL/glew.h>
 
-#include "SDL3/SDL_events.h"
 #include "engine.h"
 #include <stdio.h>
 #define SDL_MAIN_USE_CALLBACKS

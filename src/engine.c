@@ -13,12 +13,13 @@
 #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
 
-#define TILE_WIDTH 45
-#define TILE_HEIGHT 45
+#define TILE_WIDTH 42
+#define TILE_HEIGHT 42
 
 const int32_t mapping[][2] = {
-    ['G'] = {0, 45},   ['['] = {518, 138}, [']'] = {0, 138},  ['='] = {236, 493},
-    ['D'] = {94, 303}, ['~'] = {565, 45},  ['w'] = {565, 90}, ['^'] = {1028, 45},
+    ['G'] = {2, 45},    ['['] = {518, 138}, [']'] = {0, 138},
+    ['='] = {236, 493}, ['D'] = {98, 305},  ['~'] = {565, 45},
+    ['w'] = {565, 90},  ['^'] = {1028, 45},
 };
 
 int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
@@ -41,7 +42,6 @@ int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
             } else if (tile == '\r' || tile == '\n') {
                 break;
             }
-            printf("Tile: %c X: %f Y: %f\n", tile, x, y);
             int32_t sprite_x = mapping[(int32_t)tile][0];
             int32_t sprite_y = mapping[(int32_t)tile][1];
             // Load tile sprite rect from tile number.
@@ -97,6 +97,10 @@ cleanup_shader:
     if (!texture) {
         return GAME_ERROR_LOAD_SPRITESHEET;
     }
+    if (!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST)) {
+        fprintf(stderr, "SDL_SetTextureScaleMode: %s\n", SDL_GetError());
+        return GAME_ERROR_LOAD_SPRITESHEET;
+    }
     e->tilesheet = texture;
 
     if (!err) {
@@ -119,7 +123,7 @@ cleanup_shader:
         bitset_set(&g_components.sprite_bits, player_idx);
         g_components.sprite_list[player_idx] = (sprite){
             .texture = e->tilesheet,
-            .clip = {.x = 0, .y = 45, .w = TILE_WIDTH, .h = TILE_HEIGHT},
+            .clip = {.x = 2, .y = 45, .w = TILE_WIDTH, .h = TILE_HEIGHT},
         };
     }
 
