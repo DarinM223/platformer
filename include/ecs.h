@@ -36,6 +36,7 @@ typedef struct components {
     bitset_t jumping_bits;
     sprite sprite_list[MAX_ENTITIES];
     bitset_t sprite_bits;
+    bitset_t tile_bits;
 } components;
 
 extern components g_components;

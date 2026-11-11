@@ -7,6 +7,7 @@
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -58,6 +59,7 @@ int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
                              .w = tile_width,
                              .h = tile_height},
                 };
+                bitset_set(&c->tile_bits, tile_idx);
                 bitset_set(&c->sprite_bits, tile_idx);
             }
             x += tile_width;
@@ -195,22 +197,106 @@ void gravity_system(components *c, uint32_t dt)
 
 void general_system(engine *e, components *c, uint32_t dt)
 {
-    COMPONENT_FOREACH(c, position, position, item)
+    COMPONENT_FOREACH(c, sprite, position, sprite1)
     {
-        item->x += item->vel_x * dt;
-        item->y += item->vel_y * dt;
-        if (item->y > e->window_height) {
-            bitset_set_to_value(&c->jumping_bits, _i_, false);
+        // Tiles don't move yet, so don't check movement collisions for them.
+        if (bitset_get(&c->tile_bits, _i_)) {
+            continue;
         }
-        if (_i_ == e->camera_idx) {
-            item->x = MAX(0, MIN(item->x, e->window_width));
-            item->y = MIN(item->y, e->window_height);
+        size_t sprite1_id = _i_;
+        sprite1->x = MAX(0, MIN(sprite1->x, e->window_width));
+        sprite1->y = MIN(sprite1->y, e->window_height);
+        sprite *sprite1_sprite = &c->sprite_list[sprite1_id];
+        SDL_FRect sprite1_rect = {0};
+        SDL_RectToFRect(&sprite1_sprite->clip, &sprite1_rect);
+        sprite1_rect.x = sprite1->x;
+        sprite1_rect.y = sprite1->y;
+
+        // Apply movement one axis at a time, and keep both
+        // the original position and the moved position for that
+        // axis in order to detect which side you are moving from
+        // so you can clamp the value at that axis.
+
+        float dx = sprite1->vel_x * dt;
+        float target_x = sprite1->x + dx;
+        COMPONENT_FOREACH(c, sprite, position, sprite2)
+        {
+            if (_i_ == sprite1_id) {
+                continue;
+            }
+            sprite *sprite = &c->sprite_list[_i_];
+            SDL_FRect sprite2_rect = {0};
+            SDL_RectToFRect(&sprite->clip, &sprite2_rect);
+            sprite2_rect.x = sprite2->x;
+            sprite2_rect.y = sprite2->y;
+
+            bool overlaps_y = sprite1->y < sprite2->y + sprite2_rect.h &&
+                              sprite1->y + sprite1_rect.h > sprite2->y;
+            if (!overlaps_y) {
+                continue;
+            }
+
+            if (dx > 0 && sprite1->x + sprite1_rect.w <= sprite2->x &&
+                // Started out from left side so clamp to left of collided
+                // sprite.
+                target_x + sprite1_rect.w > sprite2->x) {
+                target_x = fminf(target_x, sprite2->x - sprite1_rect.w);
+            } else if (dx < 0 && sprite1->x >= sprite2->x + sprite2_rect.w &&
+                       target_x < sprite2->x + sprite2_rect.w) {
+                // Started out from right side so clamp to right of collided
+                // sprite.
+                target_x = fmaxf(target_x, sprite2->x + sprite2_rect.w);
+            }
         }
-    }
-    COMPONENT_FOREACH(c, player, position, item)
-    {
-        item->x = MAX(0, MIN(item->x, e->window_width));
-        item->y = MIN(item->y, e->window_height);
+        // Apply x value clamped from all collisions back to the sprite.
+        if (target_x != sprite1->x + dx) {
+            sprite1->vel_x = 0;
+        }
+        sprite1->x = target_x;
+        sprite1_rect.x = target_x;
+
+        float dy = sprite1->vel_y * dt;
+        float target_y = sprite1->y + dy;
+        COMPONENT_FOREACH(c, sprite, position, sprite2)
+        {
+            if (_i_ == sprite1_id) {
+                continue;
+            }
+            sprite *sprite = &c->sprite_list[_i_];
+            SDL_FRect sprite2_rect = {0};
+            SDL_RectToFRect(&sprite->clip, &sprite2_rect);
+            sprite2_rect.x = sprite2->x;
+            sprite2_rect.y = sprite2->y;
+
+            bool overlaps_x = sprite1->x < sprite2->x + sprite2_rect.w &&
+                              sprite1->x + sprite1_rect.w > sprite2->x;
+            if (!overlaps_x) {
+                continue;
+            }
+
+            if (dy > 0 && sprite1->y + sprite1_rect.h <= sprite2->y &&
+                target_y + sprite1_rect.h > sprite2->y) {
+                // Started out from top side so clamp to top of collided sprite.
+                bitset_set_to_value(&c->jumping_bits, sprite1_id, false);
+                target_y = fminf(target_y, sprite2->y - sprite1_rect.h);
+            } else if (dy < 0 && sprite1->y >= sprite2->y + sprite2_rect.h &&
+                       target_y < sprite2->y + sprite2_rect.h) {
+                // Started out from bottom side so clamp to bottom of collided
+                // sprite.
+                target_y = fmaxf(target_y, sprite2->y + sprite2_rect.h);
+            }
+        }
+        // Apply y value clamped from all collisions back to the sprite.
+        if (target_y != sprite1->y + dy) {
+            sprite1->vel_y = 0;
+        }
+        sprite1->y = target_y;
+
+        // Keep the camera synced to the moved player.
+        if (bitset_get(&c->player_bits, sprite1_id)) {
+            c->position_list[e->camera_idx].x = sprite1->x;
+            c->position_list[e->camera_idx].y = sprite1->y;
+        }
     }
 }
 

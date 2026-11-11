@@ -33,6 +33,7 @@ static uint64_t player_bits_arr[BITSET_SIZE];
 static uint64_t gravity_bits_arr[BITSET_SIZE];
 static uint64_t jumping_bits_arr[BITSET_SIZE];
 static uint64_t sprite_bits_arr[BITSET_SIZE];
+static uint64_t tile_bits_arr[BITSET_SIZE];
 
 components g_components = {
     .position_bits = INIT_BITSET(position_bits),
@@ -40,6 +41,7 @@ components g_components = {
     .gravity_bits = INIT_BITSET(gravity_bits),
     .jumping_bits = INIT_BITSET(jumping_bits),
     .sprite_bits = INIT_BITSET(sprite_bits),
+    .tile_bits = INIT_BITSET(tile_bits),
 };
 
 void components_deinit(components *c)
@@ -49,4 +51,5 @@ void components_deinit(components *c)
     free(c->gravity_bits.array);
     free(c->jumping_bits.array);
     free(c->sprite_bits.array);
+    free(c->tile_bits.array);
 }
