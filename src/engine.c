@@ -50,8 +50,7 @@ int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
             if ((sprite_x || sprite_y) &&
                 bitset_next_unset_bit(&c->position_bits, &tile_idx)) {
                 bitset_set(&c->position_bits, tile_idx);
-                c->position_list[tile_idx] =
-                    (position){.x = x, .y = y, .vel_x = 0, .vel_y = 0};
+                c->position_list[tile_idx] = (position){.x = x, .y = y};
                 c->sprite_list[tile_idx] = (struct sprite){
                     .texture = texture,
                     .clip = {.x = sprite_x,
@@ -59,8 +58,10 @@ int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
                              .w = tile_width,
                              .h = tile_height},
                 };
-                bitset_set(&c->tile_bits, tile_idx);
+                c->rect_collider_list[tile_idx] = (rect_collider){
+                    .x = 0, .y = 0, .w = tile_width, .h = tile_height};
                 bitset_set(&c->sprite_bits, tile_idx);
+                bitset_set(&c->rect_collider_bits, tile_idx);
             }
             x += tile_width;
         }
@@ -119,14 +120,19 @@ cleanup_shader:
     if (bitset_next_unset_bit(&g_components.position_bits, &player_idx)) {
         bitset_set(&g_components.position_bits, player_idx);
         g_components.position_list[player_idx] =
-            (position){.x = 300, .y = -100, .vel_x = 0, .vel_y = 0};
+            (position){.x = 300, .y = -100};
+        g_components.velocity_list[player_idx] = (velocity){.x = 0, .y = 0};
+        bitset_set(&g_components.velocity_bits, player_idx);
         bitset_set(&g_components.player_bits, player_idx);
         bitset_set(&g_components.gravity_bits, player_idx);
         bitset_set(&g_components.sprite_bits, player_idx);
+        bitset_set(&g_components.rect_collider_bits, player_idx);
         g_components.sprite_list[player_idx] = (sprite){
             .texture = e->tilesheet,
             .clip = {.x = 2, .y = 45, .w = TILE_WIDTH, .h = TILE_HEIGHT},
         };
+        g_components.rect_collider_list[player_idx] =
+            (rect_collider){.x = 0, .y = 0, .w = TILE_WIDTH, .h = TILE_HEIGHT};
     }
 
     // create camera
@@ -134,7 +140,7 @@ cleanup_shader:
     if (bitset_next_unset_bit(&g_components.position_bits, &camera_idx)) {
         bitset_set(&g_components.position_bits, camera_idx);
         g_components.position_list[camera_idx] =
-            (position){.x = 300, .y = -100, .vel_x = 0, .vel_y = 0};
+            (position){.x = 300, .y = -100};
         e->camera_idx = camera_idx;
     }
 
@@ -150,12 +156,17 @@ cleanup_shader:
             size_t x = i % row_size;
             size_t y = i / row_size;
             g_components.position_list[rect_idx] =
-                (position){.x = x * 100, .y = y * 100, .vel_x = 0, .vel_y = 0};
+                (position){.x = x * 100, .y = y * 100};
+            g_components.velocity_list[rect_idx] = (velocity){.x = 0, .y = 0};
+            bitset_set(&g_components.velocity_bits, rect_idx);
             bitset_set(&g_components.sprite_bits, rect_idx);
+            bitset_set(&g_components.rect_collider_bits, rect_idx);
             g_components.sprite_list[rect_idx] = (sprite){
                 .texture = NULL,
                 .clip = {.w = TILE_WIDTH, .h = TILE_HEIGHT},
             };
+            g_components.rect_collider_list[rect_idx] = (rect_collider){
+                .x = 0, .y = 0, .w = TILE_WIDTH, .h = TILE_HEIGHT};
         }
     }
     return err;
@@ -164,14 +175,14 @@ cleanup_shader:
 void player_system(engine *e, components *c, uint32_t dt)
 {
     (void)dt;
-    position *camera = &g_components.position_list[e->camera_idx];
+    velocity *vel_camera = &g_components.velocity_list[e->camera_idx];
     bool jump = e->events[GAME_EVENT_KEY_A];
     e->events[GAME_EVENT_KEY_A] = false;
-    COMPONENT_FOREACH(c, player, position, item)
+    COMPONENT_FOREACH(c, player, velocity, velocity)
     {
         // Get velocity from keyboard and set the velocity of all player
         // components.
-        item->vel_x = e->events[GAME_EVENT_KEY_LEFT]    ? -0.5
+        velocity->x = e->events[GAME_EVENT_KEY_LEFT]    ? -0.5
                       : e->events[GAME_EVENT_KEY_RIGHT] ? 0.5
                                                         : 0.;
         // Jump if not jumping already.
@@ -179,123 +190,124 @@ void player_system(engine *e, components *c, uint32_t dt)
         // of the sprite with an object.
         if (jump && !bitset_get(&c->jumping_bits, _i_)) {
             bitset_set(&c->jumping_bits, _i_);
-            item->vel_y = -2.5;
+            velocity->y = -2.5;
         }
-        camera->vel_x = item->vel_x;
-        camera->vel_y = item->vel_y;
+        vel_camera->x = velocity->x;
+        vel_camera->y = velocity->y;
     }
 }
 
 void gravity_system(components *c, uint32_t dt)
 {
     float const dv = 9.8 / 1000;
-    COMPONENT_FOREACH(c, gravity, position, item)
+    COMPONENT_FOREACH(c, gravity, velocity, item)
     {
-        item->vel_y += dv * dt;
+        item->y += dv * dt;
     }
 }
 
 void general_system(engine *e, components *c, uint32_t dt)
 {
-    COMPONENT_FOREACH(c, sprite, position, sprite1)
+    COMPONENT_MANY_FOREACH(c, sprite1, rect_collider, position, velocity,
+                           CMF_END)
     {
-        // Tiles don't move yet, so don't check movement collisions for them.
-        if (bitset_get(&c->tile_bits, _i_)) {
-            continue;
-        }
         size_t sprite1_id = _i_;
-        sprite1->x = MAX(0, MIN(sprite1->x, e->window_width));
-        sprite1->y = MIN(sprite1->y, e->window_height);
-        sprite *sprite1_sprite = &c->sprite_list[sprite1_id];
-        SDL_FRect sprite1_rect = {0};
-        SDL_RectToFRect(&sprite1_sprite->clip, &sprite1_rect);
-        sprite1_rect.x = sprite1->x;
-        sprite1_rect.y = sprite1->y;
+        sprite1.position->x = MAX(0, MIN(sprite1.position->x, e->window_width));
+        sprite1.position->y = MIN(sprite1.position->y, e->window_height);
 
         // Apply movement one axis at a time, and keep both
         // the original position and the moved position for that
         // axis in order to detect which side you are moving from
         // so you can clamp the value at that axis.
 
-        float dx = sprite1->vel_x * dt;
-        float target_x = sprite1->x + dx;
-        COMPONENT_FOREACH(c, sprite, position, sprite2)
+        float dx = sprite1.velocity->x * dt;
+        float target_x = sprite1.position->x + dx;
+        COMPONENT_MANY_FOREACH(c, sprite2, rect_collider, position, CMF_END)
         {
             if (_i_ == sprite1_id) {
                 continue;
             }
-            sprite *sprite = &c->sprite_list[_i_];
-            SDL_FRect sprite2_rect = {0};
-            SDL_RectToFRect(&sprite->clip, &sprite2_rect);
-            sprite2_rect.x = sprite2->x;
-            sprite2_rect.y = sprite2->y;
 
-            bool overlaps_y = sprite1->y < sprite2->y + sprite2_rect.h &&
-                              sprite1->y + sprite1_rect.h > sprite2->y;
+            bool overlaps_y =
+                sprite1.position->y <
+                    sprite2.position->y + sprite2.rect_collider->h &&
+                sprite1.position->y + sprite1.rect_collider->h >
+                    sprite2.position->y;
             if (!overlaps_y) {
                 continue;
             }
 
-            if (dx > 0 && sprite1->x + sprite1_rect.w <= sprite2->x &&
+            if (dx > 0 &&
+                sprite1.position->x + sprite1.rect_collider->w <=
+                    sprite2.position->x &&
+                target_x + sprite1.rect_collider->w > sprite2.position->x) {
                 // Started out from left side so clamp to left of collided
                 // sprite.
-                target_x + sprite1_rect.w > sprite2->x) {
-                target_x = fminf(target_x, sprite2->x - sprite1_rect.w);
-            } else if (dx < 0 && sprite1->x >= sprite2->x + sprite2_rect.w &&
-                       target_x < sprite2->x + sprite2_rect.w) {
+                target_x = fminf(target_x, sprite2.position->x -
+                                               sprite1.rect_collider->w);
+            } else if (dx < 0 &&
+                       sprite1.position->x >=
+                           sprite2.position->x + sprite2.rect_collider->w &&
+                       target_x <
+                           sprite2.position->x + sprite2.rect_collider->w) {
                 // Started out from right side so clamp to right of collided
                 // sprite.
-                target_x = fmaxf(target_x, sprite2->x + sprite2_rect.w);
+                target_x = fmaxf(target_x, sprite2.position->x +
+                                               sprite2.rect_collider->w);
             }
         }
         // Apply x value clamped from all collisions back to the sprite.
-        if (target_x != sprite1->x + dx) {
-            sprite1->vel_x = 0;
+        if (target_x != sprite1.position->x + dx) {
+            sprite1.velocity->x = 0;
         }
-        sprite1->x = target_x;
-        sprite1_rect.x = target_x;
+        sprite1.position->x = target_x;
 
-        float dy = sprite1->vel_y * dt;
-        float target_y = sprite1->y + dy;
-        COMPONENT_FOREACH(c, sprite, position, sprite2)
+        float dy = sprite1.velocity->y * dt;
+        float target_y = sprite1.position->y + dy;
+        COMPONENT_MANY_FOREACH(c, sprite2, rect_collider, position, CMF_END)
         {
             if (_i_ == sprite1_id) {
                 continue;
             }
-            sprite *sprite = &c->sprite_list[_i_];
-            SDL_FRect sprite2_rect = {0};
-            SDL_RectToFRect(&sprite->clip, &sprite2_rect);
-            sprite2_rect.x = sprite2->x;
-            sprite2_rect.y = sprite2->y;
 
-            bool overlaps_x = sprite1->x < sprite2->x + sprite2_rect.w &&
-                              sprite1->x + sprite1_rect.w > sprite2->x;
+            bool overlaps_x =
+                sprite1.position->x <
+                    sprite2.position->x + sprite2.rect_collider->w &&
+                sprite1.position->x + sprite1.rect_collider->w >
+                    sprite2.position->x;
             if (!overlaps_x) {
                 continue;
             }
 
-            if (dy > 0 && sprite1->y + sprite1_rect.h <= sprite2->y &&
-                target_y + sprite1_rect.h > sprite2->y) {
+            if (dy > 0 &&
+                sprite1.position->y + sprite1.rect_collider->h <=
+                    sprite2.position->y &&
+                target_y + sprite1.rect_collider->h > sprite2.position->y) {
                 // Started out from top side so clamp to top of collided sprite.
                 bitset_set_to_value(&c->jumping_bits, sprite1_id, false);
-                target_y = fminf(target_y, sprite2->y - sprite1_rect.h);
-            } else if (dy < 0 && sprite1->y >= sprite2->y + sprite2_rect.h &&
-                       target_y < sprite2->y + sprite2_rect.h) {
+                target_y = fminf(target_y, sprite2.position->y -
+                                               sprite1.rect_collider->h);
+            } else if (dy < 0 &&
+                       sprite1.position->y >=
+                           sprite2.position->y + sprite2.rect_collider->h &&
+                       target_y <
+                           sprite2.position->y + sprite2.rect_collider->h) {
                 // Started out from bottom side so clamp to bottom of collided
                 // sprite.
-                target_y = fmaxf(target_y, sprite2->y + sprite2_rect.h);
+                target_y = fmaxf(target_y, sprite2.position->y +
+                                               sprite2.rect_collider->h);
             }
         }
         // Apply y value clamped from all collisions back to the sprite.
-        if (target_y != sprite1->y + dy) {
-            sprite1->vel_y = 0;
+        if (target_y != sprite1.position->y + dy) {
+            sprite1.velocity->y = 0;
         }
-        sprite1->y = target_y;
+        sprite1.position->y = target_y;
 
         // Keep the camera synced to the moved player.
         if (bitset_get(&c->player_bits, sprite1_id)) {
-            c->position_list[e->camera_idx].x = sprite1->x;
-            c->position_list[e->camera_idx].y = sprite1->y;
+            c->position_list[e->camera_idx].x = sprite1.position->x;
+            c->position_list[e->camera_idx].y = sprite1.position->y;
         }
     }
 }
