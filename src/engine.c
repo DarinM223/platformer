@@ -18,9 +18,9 @@
 #define TILE_HEIGHT 42
 
 const int32_t mapping[][2] = {
-    ['G'] = {2, 45},    ['['] = {518, 138}, [']'] = {0, 138},
-    ['='] = {236, 493}, ['D'] = {98, 305},  ['~'] = {565, 45},
-    ['w'] = {565, 90},  ['^'] = {1028, 45},
+    ['G'] = {2, 43},    ['['] = {518, 138}, [']'] = {0, 138},
+    ['='] = {236, 493}, ['D'] = {98, 305},  ['~'] = {567, 45},
+    ['w'] = {567, 90},  ['^'] = {1030, 45},
 };
 
 int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
@@ -91,7 +91,7 @@ cleanup_shader:
     free(fragment_code);
     free(vertex_code);
 
-    SDL_Surface *surface = IMG_Load("resources/tiles.jpg");
+    SDL_Surface *surface = IMG_Load("resources/tiles.png");
     if (!surface) {
         return GAME_ERROR_LOAD_SPRITESHEET;
     }
@@ -145,7 +145,7 @@ cleanup_shader:
     }
 
     size_t const row_size = 7;
-    for (size_t i = 0; i < 10; i++) {
+    for (size_t i = 0; i < 14; i++) {
         size_t rect_idx = 0;
         if (bitset_next_unset_bit(&g_components.position_bits, &rect_idx)) {
             bitset_set(&g_components.position_bits, rect_idx);
@@ -153,10 +153,11 @@ cleanup_shader:
             if (SDL_rand(3) == 0) {
                 bitset_set(&g_components.gravity_bits, rect_idx);
             }
-            size_t x = i % row_size;
-            size_t y = i / row_size;
+            float x = i % row_size;
+            size_t y_i = i / row_size + 2;
+            float y = (float)y_i;
             g_components.position_list[rect_idx] =
-                (position){.x = x * 100, .y = y * 100};
+                (position){.x = x * 100, .y = -y * 100};
             g_components.velocity_list[rect_idx] = (velocity){.x = 0, .y = 0};
             bitset_set(&g_components.velocity_bits, rect_idx);
             bitset_set(&g_components.sprite_bits, rect_idx);
@@ -186,8 +187,6 @@ void player_system(engine *e, components *c, uint32_t dt)
                       : e->events[GAME_EVENT_KEY_RIGHT] ? 0.5
                                                         : 0.;
         // Jump if not jumping already.
-        // TODO: turn off jumping flag when colliding the lower part
-        // of the sprite with an object.
         if (jump && !bitset_get(&c->jumping_bits, _i_)) {
             bitset_set(&c->jumping_bits, _i_);
             velocity->y = -2.5;
@@ -212,8 +211,6 @@ void general_system(engine *e, components *c, uint32_t dt)
                            CMF_END)
     {
         size_t sprite1_id = _i_;
-        sprite1.position->x = MAX(0, MIN(sprite1.position->x, e->window_width));
-        sprite1.position->y = MIN(sprite1.position->y, e->window_height);
 
         // Apply movement one axis at a time, and keep both
         // the original position and the moved position for that
@@ -283,8 +280,10 @@ void general_system(engine *e, components *c, uint32_t dt)
                 sprite1.position->y + sprite1.rect_collider->h <=
                     sprite2.position->y &&
                 target_y + sprite1.rect_collider->h > sprite2.position->y) {
-                // Started out from top side so clamp to top of collided sprite.
+                // Turn off jumping flag when colliding the lower part
+                // of the sprite with an object.
                 bitset_set_to_value(&c->jumping_bits, sprite1_id, false);
+                // Started out from top side so clamp to top of collided sprite.
                 target_y = fminf(target_y, sprite2.position->y -
                                                sprite1.rect_collider->h);
             } else if (dy < 0 &&
@@ -329,19 +328,18 @@ void engine_render(engine *e, SDL_Renderer *renderer)
 {
     position camera = g_components.position_list[e->camera_idx];
     glUseProgram(e->program_id);
-    SDL_SetRenderDrawColor(renderer, 255, 0, 0, SDL_ALPHA_OPAQUE);
+    SDL_SetRenderDrawColor(renderer, 135, 206, 235, SDL_ALPHA_OPAQUE);
     SDL_RenderClear(renderer);
-    COMPONENT_FOREACH(&g_components, sprite, sprite, item)
+    COMPONENT_MANY_FOREACH(&g_components, item, position, sprite, CMF_END)
     {
-        position pos = g_components.position_list[_i_];
-        SDL_FRect rect = {.x = pos.x - camera.x + (float)e->window_width / 2,
-                          .y = pos.y - camera.y + (float)e->window_height / 2,
-                          .w = item->clip.w,
-                          .h = item->clip.h};
-        if (item->texture) {
-            SDL_FRect clip = {0};
-            SDL_RectToFRect(&item->clip, &clip);
-            SDL_RenderTexture(renderer, item->texture, &clip, &rect);
+        SDL_FRect rect = {
+            .x = item.position->x - camera.x + (float)e->window_width / 2,
+            .y = item.position->y - camera.y + (float)e->window_height / 2,
+            .w = item.sprite->clip.w,
+            .h = item.sprite->clip.h};
+        if (item.sprite->texture) {
+            SDL_RenderTexture(renderer, item.sprite->texture,
+                              &item.sprite->clip, &rect);
         } else {
             SDL_SetRenderDrawColor(renderer, 0, 255, 0, SDL_ALPHA_OPAQUE);
             SDL_RenderFillRect(renderer, &rect);
