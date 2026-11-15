@@ -4,6 +4,7 @@
 #include "ecs.h"
 #include "engine.h"
 #include "shader.h"
+#include "tiles.h"
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
@@ -11,65 +12,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
-#define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
+#define PLAYER_WIDTH 42
+#define PLAYER_HEIGHT 70
 
-#define TILE_WIDTH 42
-#define TILE_HEIGHT 42
-
-const int32_t mapping[][2] = {
-    ['G'] = {2, 43},    ['['] = {518, 138}, [']'] = {0, 138},
-    ['='] = {236, 493}, ['D'] = {98, 305},  ['~'] = {567, 45},
-    ['w'] = {567, 90},  ['^'] = {1030, 45},
-};
-
-int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
-                 int32_t tile_width, int32_t tile_height)
+static SDL_Texture *load_texture(char *const path, SDL_Renderer *renderer)
 {
-    FILE *fp = fopen(map_path, "rb");
-    if (!fp) {
-        return 1;
+    SDL_Surface *surface = IMG_Load(path);
+    if (!surface) {
+        return NULL;
     }
-    char buf[256];
-    size_t tile_idx = 0;
-    float x = 0;
-    float y = 0;
-    while (fgets(buf, 256, fp)) {
-        // Load sprites from surface at the given location.
-        for (size_t i = 0; i < strlen(buf); ++i) {
-            char tile = buf[i];
-            if (tile == ' ') {
-                continue;
-            } else if (tile == '\r' || tile == '\n') {
-                break;
-            }
-            int32_t sprite_x = mapping[(int32_t)tile][0];
-            int32_t sprite_y = mapping[(int32_t)tile][1];
-            // Load tile sprite rect from tile number.
-            // If tile doesn't exist (both zeroed), then skip the tile.
-            if ((sprite_x || sprite_y) &&
-                bitset_next_unset_bit(&c->position_bits, &tile_idx)) {
-                bitset_set(&c->position_bits, tile_idx);
-                c->position_list[tile_idx] = (position){.x = x, .y = y};
-                c->sprite_list[tile_idx] = (struct sprite){
-                    .texture = texture,
-                    .clip = {.x = sprite_x,
-                             .y = sprite_y,
-                             .w = tile_width,
-                             .h = tile_height},
-                };
-                c->rect_collider_list[tile_idx] = (rect_collider){
-                    .x = 0, .y = 0, .w = tile_width, .h = tile_height};
-                bitset_set(&c->sprite_bits, tile_idx);
-                bitset_set(&c->rect_collider_bits, tile_idx);
-            }
-            x += tile_width;
-        }
-        x = 0;
-        y += tile_height;
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_DestroySurface(surface);
+    if (!texture) {
+        return NULL;
     }
-    fclose(fp);
-    return 0;
+    if (!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST)) {
+        fprintf(stderr, "SDL_SetTextureScaleMode: %s\n", SDL_GetError());
+        SDL_DestroyTexture(texture);
+        return NULL;
+    }
+    return texture;
 }
 
 game_error engine_init(engine *e, SDL_Renderer *renderer)
@@ -91,29 +53,29 @@ cleanup_shader:
     free(fragment_code);
     free(vertex_code);
 
-    SDL_Surface *surface = IMG_Load("resources/tiles.png");
-    if (!surface) {
+    SDL_Texture *tile_texture = load_texture("resources/tiles.png", renderer);
+    if (!tile_texture) {
+        printf("Error loading tile texture!\n");
         return GAME_ERROR_LOAD_SPRITESHEET;
     }
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_DestroySurface(surface);
-    if (!texture) {
-        return GAME_ERROR_LOAD_SPRITESHEET;
-    }
-    if (!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST)) {
-        fprintf(stderr, "SDL_SetTextureScaleMode: %s\n", SDL_GetError());
-        return GAME_ERROR_LOAD_SPRITESHEET;
-    }
-    e->tilesheet = texture;
-
+    e->tilesheet = tile_texture;
     if (!err) {
         printf("Loading tiles\n");
-        if ((err = tilemap_load(&g_components, texture, "resources/map1.txt",
-                                TILE_WIDTH, TILE_HEIGHT))) {
-            SDL_DestroyTexture(texture);
+        if ((err =
+                 tilemap_load(&g_components, tile_texture, "resources/map1.txt",
+                              TILE_WIDTH, TILE_HEIGHT))) {
+            SDL_DestroyTexture(tile_texture);
             return GAME_ERROR_LOAD_TILEMAP;
         }
     }
+
+    SDL_Texture *player_texture =
+        load_texture("resources/character.png", renderer);
+    if (!player_texture) {
+        printf("Error loading player texture!\n");
+        return GAME_ERROR_LOAD_SPRITESHEET;
+    }
+    e->player_spritesheet = player_texture;
 
     // create player
     size_t player_idx = 0;
@@ -128,11 +90,13 @@ cleanup_shader:
         bitset_set(&g_components.sprite_bits, player_idx);
         bitset_set(&g_components.rect_collider_bits, player_idx);
         g_components.sprite_list[player_idx] = (sprite){
-            .texture = e->tilesheet,
-            .clip = {.x = 2, .y = 45, .w = TILE_WIDTH, .h = TILE_HEIGHT},
+            .texture = e->player_spritesheet,
+            .clip = {.x = 108, .y = 48, .w = 140, .h = 288},
+            .width = PLAYER_WIDTH,
+            .height = PLAYER_HEIGHT,
         };
-        g_components.rect_collider_list[player_idx] =
-            (rect_collider){.x = 0, .y = 0, .w = TILE_WIDTH, .h = TILE_HEIGHT};
+        g_components.rect_collider_list[player_idx] = (rect_collider){
+            .x = 0, .y = 0, .w = PLAYER_WIDTH, .h = PLAYER_HEIGHT};
     }
 
     // create camera
@@ -165,6 +129,8 @@ cleanup_shader:
             g_components.sprite_list[rect_idx] = (sprite){
                 .texture = NULL,
                 .clip = {.w = TILE_WIDTH, .h = TILE_HEIGHT},
+                .width = TILE_WIDTH,
+                .height = TILE_HEIGHT,
             };
             g_components.rect_collider_list[rect_idx] = (rect_collider){
                 .x = 0, .y = 0, .w = TILE_WIDTH, .h = TILE_HEIGHT};
@@ -335,8 +301,8 @@ void engine_render(engine *e, SDL_Renderer *renderer)
         SDL_FRect rect = {
             .x = item.position->x - camera.x + (float)e->window_width / 2,
             .y = item.position->y - camera.y + (float)e->window_height / 2,
-            .w = item.sprite->clip.w,
-            .h = item.sprite->clip.h};
+            .w = item.sprite->width,
+            .h = item.sprite->height};
         if (item.sprite->texture) {
             SDL_RenderTexture(renderer, item.sprite->texture,
                               &item.sprite->clip, &rect);
@@ -350,6 +316,7 @@ void engine_render(engine *e, SDL_Renderer *renderer)
 
 void engine_deinit(engine *e)
 {
-    SDL_DestroyTexture(e->tilesheet);
+    if (e->tilesheet) SDL_DestroyTexture(e->tilesheet);
+    if (e->player_spritesheet) SDL_DestroyTexture(e->player_spritesheet);
     glDeleteProgram(e->program_id);
 }

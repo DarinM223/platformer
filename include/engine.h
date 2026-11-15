@@ -6,6 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
+#define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
+
 struct SDL_Renderer;
 
 typedef enum game_error {
@@ -32,6 +35,7 @@ typedef struct engine {
     int32_t window_height;
     size_t camera_idx;
     SDL_Texture *tilesheet;
+    SDL_Texture *player_spritesheet;
     bool events[GAME_EVENT_SIZE];
 } engine;
 

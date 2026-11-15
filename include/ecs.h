@@ -80,6 +80,8 @@ typedef SDL_FRect rect_collider;
 typedef struct sprite {
     SDL_Texture *texture;
     SDL_FRect clip;
+    float width;
+    float height;
 } sprite;
 
 typedef struct components {

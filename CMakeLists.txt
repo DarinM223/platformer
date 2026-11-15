@@ -53,6 +53,7 @@ target_sources(platformer-lib PRIVATE
   src/engine.c
   src/ecs.c
   src/shader.c
+  src/tiles.c
 )
 
 add_executable(platformer)
