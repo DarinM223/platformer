@@ -14,6 +14,20 @@
 
 #define PLAYER_WIDTH 42
 #define PLAYER_HEIGHT 70
+#define PLAYER_IDLE 0
+#define PLAYER_WALKING_FRAMES 4
+#define PLAYER_WALKING_DELAY 50
+#define PLAYER_JUMPING 4
+#define PLAYER_IN_AIR 5
+
+static const SDL_FRect player_sprite_mapping[] = {
+    // Movement frames
+    [PLAYER_IDLE] = {108, 48, 140, 288},
+    {428, 48, 614 - 428, 288},
+    {772, 48, 948 - 772, 288},
+    {1106, 48, 1304 - 1106, 288},
+    [PLAYER_JUMPING] = {440, 400, 616 - 440, 297},
+    [PLAYER_IN_AIR] = {776, 400, 960 - 776, 257}};
 
 static SDL_Texture *load_texture(char *const path, SDL_Renderer *renderer)
 {
@@ -91,7 +105,7 @@ cleanup_shader:
         bitset_set(&g_components.rect_collider_bits, player_idx);
         g_components.sprite_list[player_idx] = (sprite){
             .texture = e->player_spritesheet,
-            .clip = {.x = 108, .y = 48, .w = 140, .h = 288},
+            .clip = player_sprite_mapping[PLAYER_IDLE],
             .width = PLAYER_WIDTH,
             .height = PLAYER_HEIGHT,
         };
@@ -141,7 +155,7 @@ cleanup_shader:
 
 void player_system(engine *e, components *c, uint32_t dt)
 {
-    (void)dt;
+    static size_t player_delay_frames = 0;
     velocity *vel_camera = &g_components.velocity_list[e->camera_idx];
     bool jump = e->events[GAME_EVENT_KEY_A];
     e->events[GAME_EVENT_KEY_A] = false;
@@ -152,6 +166,29 @@ void player_system(engine *e, components *c, uint32_t dt)
         velocity->x = e->events[GAME_EVENT_KEY_LEFT]    ? -0.5
                       : e->events[GAME_EVENT_KEY_RIGHT] ? 0.5
                                                         : 0.;
+        if (bitset_get(&c->sprite_bits, _i_)) {
+            sprite *sprite = &c->sprite_list[_i_];
+            if (e->events[GAME_EVENT_KEY_LEFT] && !sprite->flipped) {
+                sprite->flipped = true;
+            } else if (e->events[GAME_EVENT_KEY_RIGHT] && sprite->flipped) {
+                sprite->flipped = false;
+            }
+            if (velocity->y < 0) {
+                sprite->key_frame = PLAYER_JUMPING;
+            } else if (velocity->y > 0) {
+                sprite->key_frame = PLAYER_IN_AIR;
+            } else if (velocity->x != 0) {
+                player_delay_frames =
+                    (player_delay_frames + dt) % PLAYER_WALKING_DELAY;
+                if (player_delay_frames == PLAYER_WALKING_DELAY - 1) {
+                    sprite->key_frame =
+                        (sprite->key_frame + 1) % PLAYER_WALKING_FRAMES;
+                }
+            } else {
+                sprite->key_frame = PLAYER_IDLE;
+            }
+            sprite->clip = player_sprite_mapping[sprite->key_frame];
+        }
         // Jump if not jumping already.
         if (jump && !bitset_get(&c->jumping_bits, _i_)) {
             bitset_set(&c->jumping_bits, _i_);
@@ -304,8 +341,14 @@ void engine_render(engine *e, SDL_Renderer *renderer)
             .w = item.sprite->width,
             .h = item.sprite->height};
         if (item.sprite->texture) {
-            SDL_RenderTexture(renderer, item.sprite->texture,
-                              &item.sprite->clip, &rect);
+            if (item.sprite->flipped) {
+                SDL_RenderTextureRotated(renderer, item.sprite->texture,
+                                         &item.sprite->clip, &rect, 0, NULL,
+                                         SDL_FLIP_HORIZONTAL);
+            } else {
+                SDL_RenderTexture(renderer, item.sprite->texture,
+                                  &item.sprite->clip, &rect);
+            }
         } else {
             SDL_SetRenderDrawColor(renderer, 0, 255, 0, SDL_ALPHA_OPAQUE);
             SDL_RenderFillRect(renderer, &rect);

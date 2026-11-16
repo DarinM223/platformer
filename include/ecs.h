@@ -82,6 +82,8 @@ typedef struct sprite {
     SDL_FRect clip;
     float width;
     float height;
+    size_t key_frame;
+    bool flipped;
 } sprite;
 
 typedef struct components {
