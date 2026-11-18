@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #define MAX_ENTITIES (1 << 12)
+#define MAX_COLLISIONS 4
 #define COMPONENT_FOREACH(C, E, L, I)                                          \
     for (size_t _keep_ = 1, _i_ = 0;                                           \
          _keep_ && bitset_next_set_bit(&(C)->E##_##bits, &_i_);                \
@@ -52,24 +53,29 @@
 
 #define CMF_VALUE(C, E) , .E = &(C)->E##_list[_i_]
 
-#define CMF_INTERSECT(C, E)                                                    \
-    , bitset_inplace_intersection(_cmf_s.bits, &(C)->E##_bits)
+#define CMF_WORD_BOUND(C, E) &&_cmf_word_ < (C)->E##_bits.arraysize
+
+#define CMF_WORD_INTERSECT(C, E) &(C)->E##_bits.array[_cmf_word_]
 
 #define COMPONENT_MANY_FOREACH(C, ITEM, E, ...)                                \
-    for (struct {                                                              \
-             bitset_t *bits;                                                   \
-             int once;                                                         \
-         } _cmf_s = {.bits = NULL, .once = 1};                                 \
-         _cmf_s.once && (_cmf_s.bits = bitset_copy(&(C)->E##_bits)             \
-                             CMF_MAP(CMF_INTERSECT, C, __VA_ARGS__),           \
-                        1);                                                    \
-         (bitset_free(_cmf_s.bits), _cmf_s.once = 0))                          \
-        for (size_t _i_ = 0; bitset_next_set_bit(_cmf_s.bits, &_i_); ++_i_)    \
-            for (struct {                                                      \
-                     int once;                                                 \
-                     CMF_MAP(CMF_FIELD, C, E, __VA_ARGS__)                     \
-                 } ITEM = {.once = 1 CMF_MAP(CMF_VALUE, C, E, __VA_ARGS__)};   \
-                 ITEM.once; ITEM.once = 0)
+    for (size_t _cmf_word_ = 0;                                                \
+         _cmf_word_ <                                                          \
+         (C)->E##_bits.arraysize CMF_MAP(CMF_WORD_BOUND, C, __VA_ARGS__);      \
+         ++_cmf_word_)                                                         \
+        for (unsigned long long _cmf_mask_ =                                   \
+                 (unsigned long long)(C)->E##_bits.array[_cmf_word_] CMF_MAP(  \
+                     CMF_WORD_INTERSECT, C, __VA_ARGS__);                      \
+             _cmf_mask_ != 0; _cmf_mask_ &= _cmf_mask_ - 1ULL)                 \
+            for (size_t _i_ = _cmf_word_ * 64 +                                \
+                              (size_t)cbitset_trailing_zeroes(_cmf_mask_),     \
+                        _cmf_once_ = 1;                                        \
+                 _cmf_once_; _cmf_once_ = 0)                                   \
+                for (struct {                                                  \
+                         int once;                                             \
+                         CMF_MAP(CMF_FIELD, C, E, __VA_ARGS__)                 \
+                     } ITEM = {.once =                                         \
+                                   1 CMF_MAP(CMF_VALUE, C, E, __VA_ARGS__)};   \
+                     ITEM.once; ITEM.once = 0)
 
 bool bitset_next_unset_bit(bitset_t const *bitset, size_t *i);
 
@@ -86,6 +92,24 @@ typedef struct sprite {
     bool flipped;
 } sprite;
 
+typedef enum collision_direction {
+    COLLIDE_NONE = 0,
+    COLLIDE_LEFT = 1 << 0,  // 0b00000001 (1)
+    COLLIDE_RIGHT = 1 << 1, // 0b00000010 (2)
+    COLLIDE_UP = 1 << 2,    // 0b00000100 (4)
+    COLLIDE_DOWN = 1 << 3,  // 0b00001000 (8)
+    COLLIDE_HORIZONTAL = COLLIDE_LEFT | COLLIDE_RIGHT,
+    COLLIDE_VERTICAL = COLLIDE_UP | COLLIDE_DOWN
+} collision_direction;
+
+typedef struct collides_with {
+    size_t entities[MAX_COLLISIONS];
+    collision_direction directions[MAX_COLLISIONS];
+    position target;
+    position clamped_target;
+    size_t count;
+} collides_with;
+
 typedef struct components {
     position position_list[MAX_ENTITIES];
     bitset_t position_bits;
@@ -98,6 +122,8 @@ typedef struct components {
     bitset_t sprite_bits;
     rect_collider rect_collider_list[MAX_ENTITIES];
     bitset_t rect_collider_bits;
+    collides_with collides_with_list[MAX_ENTITIES];
+    bitset_t collides_with_bits;
 } components;
 
 extern components g_components;

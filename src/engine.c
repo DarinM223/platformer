@@ -208,8 +208,30 @@ void gravity_system(components *c, uint32_t dt)
     }
 }
 
-void general_system(engine *e, components *c, uint32_t dt)
+static void record_collision(components *c, size_t sprite1_id,
+                             size_t sprite2_id, collision_direction dir)
 {
+    collides_with *info = &c->collides_with_list[sprite1_id];
+    bitset_set(&c->collides_with_bits, sprite1_id);
+
+    // Merge direction if sprite2 was already recorded this frame
+    for (size_t i = 0; i < info->count; ++i) {
+        if (info->entities[i] == sprite2_id) {
+            info->directions[i] |= dir;
+            return;
+        }
+    }
+
+    if (info->count < MAX_COLLISIONS) {
+        size_t idx = info->count++;
+        info->entities[idx] = sprite2_id;
+        info->directions[idx] = dir;
+    }
+}
+
+void rectangle_collision_system(components *c, uint32_t dt)
+{
+    bitset_clear(&c->collides_with_bits);
     COMPONENT_MANY_FOREACH(c, sprite1, rect_collider, position, velocity,
                            CMF_END)
     {
@@ -219,12 +241,17 @@ void general_system(engine *e, components *c, uint32_t dt)
         // the original position and the moved position for that
         // axis in order to detect which side you are moving from
         // so you can clamp the value at that axis.
-
         float dx = sprite1.velocity->x * dt;
         float target_x = sprite1.position->x + dx;
+        float dy = sprite1.velocity->y * dt;
+        float target_y = sprite1.position->y + dy;
+        c->collides_with_list[sprite1_id] = (collides_with){0};
+        collides_with *info = &c->collides_with_list[sprite1_id];
+        info->target = (position){.x = target_x, .y = target_y};
         COMPONENT_MANY_FOREACH(c, sprite2, rect_collider, position, CMF_END)
         {
-            if (_i_ == sprite1_id) {
+            size_t sprite2_id = _i_;
+            if (sprite2_id == sprite1_id) {
                 continue;
             }
 
@@ -233,84 +260,107 @@ void general_system(engine *e, components *c, uint32_t dt)
                     sprite2.position->y + sprite2.rect_collider->h &&
                 sprite1.position->y + sprite1.rect_collider->h >
                     sprite2.position->y;
-            if (!overlaps_y) {
-                continue;
-            }
-
-            if (dx > 0 &&
-                sprite1.position->x + sprite1.rect_collider->w <=
-                    sprite2.position->x &&
-                target_x + sprite1.rect_collider->w > sprite2.position->x) {
-                // Started out from left side so clamp to left of collided
-                // sprite.
-                target_x = fminf(target_x, sprite2.position->x -
-                                               sprite1.rect_collider->w);
-            } else if (dx < 0 &&
-                       sprite1.position->x >=
-                           sprite2.position->x + sprite2.rect_collider->w &&
-                       target_x <
-                           sprite2.position->x + sprite2.rect_collider->w) {
-                // Started out from right side so clamp to right of collided
-                // sprite.
-                target_x = fmaxf(target_x, sprite2.position->x +
-                                               sprite2.rect_collider->w);
+            if (overlaps_y) {
+                if (dx > 0 &&
+                    sprite1.position->x + sprite1.rect_collider->w <=
+                        sprite2.position->x &&
+                    target_x + sprite1.rect_collider->w > sprite2.position->x) {
+                    // Started out from left side so clamp to left of collided
+                    // sprite.
+                    target_x = fminf(target_x, sprite2.position->x -
+                                                   sprite1.rect_collider->w);
+                    record_collision(c, sprite1_id, sprite2_id, COLLIDE_LEFT);
+                } else if (dx < 0 &&
+                           sprite1.position->x >=
+                               sprite2.position->x + sprite2.rect_collider->w &&
+                           target_x <
+                               sprite2.position->x + sprite2.rect_collider->w) {
+                    // Started out from right side so clamp to right of collided
+                    // sprite.
+                    target_x = fmaxf(target_x, sprite2.position->x +
+                                                   sprite2.rect_collider->w);
+                    record_collision(c, sprite1_id, sprite2_id, COLLIDE_RIGHT);
+                }
             }
         }
-        // Apply x value clamped from all collisions back to the sprite.
-        if (target_x != sprite1.position->x + dx) {
-            sprite1.velocity->x = 0;
-        }
-        sprite1.position->x = target_x;
-
-        float dy = sprite1.velocity->y * dt;
-        float target_y = sprite1.position->y + dy;
         COMPONENT_MANY_FOREACH(c, sprite2, rect_collider, position, CMF_END)
         {
-            if (_i_ == sprite1_id) {
+            size_t sprite2_id = _i_;
+            if (sprite2_id == sprite1_id) {
                 continue;
             }
 
             bool overlaps_x =
-                sprite1.position->x <
-                    sprite2.position->x + sprite2.rect_collider->w &&
-                sprite1.position->x + sprite1.rect_collider->w >
-                    sprite2.position->x;
-            if (!overlaps_x) {
-                continue;
-            }
-
-            if (dy > 0 &&
-                sprite1.position->y + sprite1.rect_collider->h <=
-                    sprite2.position->y &&
-                target_y + sprite1.rect_collider->h > sprite2.position->y) {
-                // Turn off jumping flag when colliding the lower part
-                // of the sprite with an object.
-                bitset_set_to_value(&c->jumping_bits, sprite1_id, false);
-                // Started out from top side so clamp to top of collided sprite.
-                target_y = fminf(target_y, sprite2.position->y -
-                                               sprite1.rect_collider->h);
-            } else if (dy < 0 &&
-                       sprite1.position->y >=
-                           sprite2.position->y + sprite2.rect_collider->h &&
-                       target_y <
-                           sprite2.position->y + sprite2.rect_collider->h) {
-                // Started out from bottom side so clamp to bottom of collided
-                // sprite.
-                target_y = fmaxf(target_y, sprite2.position->y +
-                                               sprite2.rect_collider->h);
+                target_x < sprite2.position->x + sprite2.rect_collider->w &&
+                target_x + sprite1.rect_collider->w > sprite2.position->x;
+            if (overlaps_x) {
+                if (dy > 0 &&
+                    sprite1.position->y + sprite1.rect_collider->h <=
+                        sprite2.position->y &&
+                    target_y + sprite1.rect_collider->h > sprite2.position->y) {
+                    // Started out from top side so clamp to top of collided
+                    // sprite.
+                    target_y = fminf(target_y, sprite2.position->y -
+                                                   sprite1.rect_collider->h);
+                    record_collision(c, sprite1_id, sprite2_id, COLLIDE_UP);
+                } else if (dy < 0 &&
+                           sprite1.position->y >=
+                               sprite2.position->y + sprite2.rect_collider->h &&
+                           target_y <
+                               sprite2.position->y + sprite2.rect_collider->h) {
+                    // Started out from bottom side so clamp to bottom of
+                    // collided sprite.
+                    target_y = fmaxf(target_y, sprite2.position->y +
+                                                   sprite2.rect_collider->h);
+                    record_collision(c, sprite1_id, sprite2_id, COLLIDE_DOWN);
+                }
             }
         }
-        // Apply y value clamped from all collisions back to the sprite.
-        if (target_y != sprite1.position->y + dy) {
+        info->clamped_target = (position){.x = target_x, .y = target_y};
+        if (!bitset_get(&c->collides_with_bits, sprite1_id)) {
+            *sprite1.position = info->clamped_target;
+        }
+    }
+}
+
+void resolve_collision_system(components *c)
+{
+    COMPONENT_MANY_FOREACH(c, sprite1, collides_with, rect_collider, position,
+                           velocity, CMF_END)
+    {
+        size_t sprite1_id = _i_;
+        for (size_t i = 0;
+             i < MIN(sprite1.collides_with->count, MAX_COLLISIONS); ++i) {
+            collision_direction directions =
+                sprite1.collides_with->directions[i];
+            if ((directions & COLLIDE_LEFT) != 0) {
+                printf("Left collision\n");
+            } else if ((directions & COLLIDE_RIGHT) != 0) {
+                printf("Right collision\n");
+            }
+            if ((directions & COLLIDE_UP) != 0) {
+                bitset_set_to_value(&c->jumping_bits, sprite1_id, false);
+            } else if ((directions & COLLIDE_DOWN) != 0) {
+                printf("Bottom collision\n");
+            }
+        }
+        *sprite1.position = sprite1.collides_with->clamped_target;
+        if (sprite1.collides_with->clamped_target.x !=
+            sprite1.collides_with->target.x) {
+            sprite1.velocity->x = 0;
+        }
+        if (sprite1.collides_with->clamped_target.y !=
+            sprite1.collides_with->target.y) {
             sprite1.velocity->y = 0;
         }
-        sprite1.position->y = target_y;
+    }
+}
 
-        // Keep the camera synced to the moved player.
-        if (bitset_get(&c->player_bits, sprite1_id)) {
-            c->position_list[e->camera_idx].x = sprite1.position->x;
-            c->position_list[e->camera_idx].y = sprite1.position->y;
-        }
+void camera_follow_system(engine *e, components *c)
+{
+    COMPONENT_FOREACH(c, player, position, position)
+    {
+        c->position_list[e->camera_idx] = *position;
     }
 }
 
@@ -318,7 +368,9 @@ bool engine_update(engine *e, uint32_t dt)
 {
     player_system(e, &g_components, dt);
     gravity_system(&g_components, dt);
-    general_system(e, &g_components, dt);
+    rectangle_collision_system(&g_components, dt);
+    resolve_collision_system(&g_components);
+    camera_follow_system(e, &g_components);
     return true;
 }
 
