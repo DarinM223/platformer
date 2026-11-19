@@ -47,6 +47,7 @@ int tilemap_load(components *c, SDL_Texture *texture, char const *map_path,
                     .x = 0, .y = 0, .w = tile_width, .h = tile_height};
                 bitset_set(&c->sprite_bits, tile_idx);
                 bitset_set(&c->rect_collider_bits, tile_idx);
+                bitset_set(&c->rigid_bits, tile_idx);
             }
             x += tile_width;
         }

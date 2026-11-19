@@ -103,11 +103,9 @@ typedef enum collision_direction {
 } collision_direction;
 
 typedef struct collides_with {
-    size_t entities[MAX_COLLISIONS];
-    collision_direction directions[MAX_COLLISIONS];
-    position target;
-    position clamped_target;
-    size_t count;
+    size_t entity1;
+    size_t entity2;
+    collision_direction direction;
 } collides_with;
 
 typedef struct components {
@@ -124,6 +122,7 @@ typedef struct components {
     bitset_t rect_collider_bits;
     collides_with collides_with_list[MAX_ENTITIES];
     bitset_t collides_with_bits;
+    bitset_t rigid_bits;
 } components;
 
 extern components g_components;

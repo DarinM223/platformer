@@ -35,6 +35,7 @@ static uint64_t gravity_bits_arr[BITSET_SIZE];
 static uint64_t jumping_bits_arr[BITSET_SIZE];
 static uint64_t sprite_bits_arr[BITSET_SIZE];
 static uint64_t rect_collider_bits_arr[BITSET_SIZE];
+static uint64_t rigid_bits_arr[BITSET_SIZE];
 
 components g_components = {
     .position_bits = INIT_BITSET(position_bits),
@@ -44,6 +45,7 @@ components g_components = {
     .jumping_bits = INIT_BITSET(jumping_bits),
     .sprite_bits = INIT_BITSET(sprite_bits),
     .rect_collider_bits = INIT_BITSET(rect_collider_bits),
+    .rigid_bits = INIT_BITSET(rigid_bits),
 };
 
 void components_deinit(components *c)
