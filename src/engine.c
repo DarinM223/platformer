@@ -127,11 +127,11 @@ cleanup_shader:
         size_t rect_idx = 0;
         if (bitset_next_unset_bit(&g_components.position_bits, &rect_idx)) {
             bitset_set(&g_components.position_bits, rect_idx);
+            bitset_set(&g_components.rigid_bits, rect_idx);
             // Randomly set a rectangle to have gravity.
             if (SDL_rand(3) == 0) {
                 bitset_set(&g_components.gravity_bits, rect_idx);
-            } else {
-                bitset_set(&g_components.rigid_bits, rect_idx);
+                bitset_set(&g_components.pushable_bits, rect_idx);
             }
             float x = i % row_size;
             size_t y_i = i / row_size + 2;
@@ -224,12 +224,14 @@ static void record_collision(components *c, size_t sprite1_id,
     }
 }
 
-static bool move_entity_x(components *c, size_t sprite1_id, float dx, float x,
-                          float y, float w, float h, float *target_x)
+// Recurses over groups of chained collisions, emitting collision entities in
+// bottom up order. This allows for pushable entities where the x coordinate
+// is clamped from the furthest block first which clamps the rest of the group.
+static void move_entity_x(components *c, size_t sprite1_id, float dx, float *x,
+                          float y, float w, float h, float target_x,
+                          bitset_t *visited, size_t steps)
 {
-    // TODO: return how much the entity was able to move
-    // caller will clamp its own x to how much that was able to move
-    // which should allow for chained collision detection in one axis.
+    bitset_set(visited, sprite1_id);
     bool collided = false;
     COMPONENT_MANY_FOREACH(c, sprite2, rect_collider, position, CMF_END)
     {
@@ -241,22 +243,40 @@ static bool move_entity_x(components *c, size_t sprite1_id, float dx, float x,
         bool overlaps_y = y < sprite2.position->y + sprite2.rect_collider->h &&
                           y + h > sprite2.position->y;
         if (overlaps_y) {
-            if (dx > 0 && x + w <= sprite2.position->x &&
-                *target_x + w > sprite2.position->x) {
-                record_collision(c, sprite1_id, sprite2_id, x, *target_x,
+            if (dx > 0 && *x + w <= sprite2.position->x &&
+                target_x + w > sprite2.position->x) {
+                if (bitset_get(&c->pushable_bits, sprite2_id) &&
+                    !bitset_get(visited, sprite2_id)) {
+                    float target_x2 = sprite2.position->x + dx;
+                    move_entity_x(c, sprite2_id, dx, &sprite2.position->x,
+                                  sprite2.position->y, sprite2.rect_collider->w,
+                                  sprite2.rect_collider->h, target_x2, visited,
+                                  steps + 1);
+                }
+                record_collision(c, sprite1_id, sprite2_id, *x, target_x,
                                  COLLIDE_LEFT);
                 collided = true;
             } else if (dx < 0 &&
-                       x >= sprite2.position->x + sprite2.rect_collider->w &&
-                       *target_x <
+                       *x >= sprite2.position->x + sprite2.rect_collider->w &&
+                       target_x <
                            sprite2.position->x + sprite2.rect_collider->w) {
-                record_collision(c, sprite1_id, sprite2_id, x, *target_x,
+                if (bitset_get(&c->pushable_bits, sprite2_id) &&
+                    !bitset_get(visited, sprite2_id)) {
+                    float target_x2 = sprite2.position->x + dx;
+                    move_entity_x(c, sprite2_id, dx, &sprite2.position->x,
+                                  sprite2.position->y, sprite2.rect_collider->w,
+                                  sprite2.rect_collider->h, target_x2, visited,
+                                  steps + 1);
+                }
+                record_collision(c, sprite1_id, sprite2_id, *x, target_x,
                                  COLLIDE_RIGHT);
                 collided = true;
             }
         }
     }
-    return collided;
+    if (!collided) {
+        *x = target_x;
+    }
 }
 
 void rectangle_collision_system_x(components *c, uint32_t dt)
@@ -266,15 +286,12 @@ void rectangle_collision_system_x(components *c, uint32_t dt)
     {
         size_t sprite1_id = _i_;
         float dx = sprite1.velocity->x * dt;
-        float x = sprite1.position->x;
-        float y = sprite1.position->y;
-        float w = sprite1.rect_collider->w;
-        float h = sprite1.rect_collider->h;
-        float target_x = x + dx;
-        bool collided = move_entity_x(c, sprite1_id, dx, x, y, w, h, &target_x);
-        if (!collided) {
-            sprite1.position->x = target_x;
-        }
+        float *x = &sprite1.position->x;
+        float target_x = *x + dx;
+        bitset_clear(&c->visited_bits);
+        move_entity_x(c, sprite1_id, dx, x, sprite1.position->y,
+                      sprite1.rect_collider->w, sprite1.rect_collider->h,
+                      target_x, &c->visited_bits, 0);
     }
 }
 
@@ -302,34 +319,6 @@ void resolve_rigid_system_x(components *c)
             // Started out from right side so clamp to right of collided
             // sprite.
             sprite1_pos->x = sprite2_pos->x + sprite2_rect.w;
-        }
-        bitset_set_to_value(&c->position_bits, _i_, false);
-        bitset_set_to_value(&c->collides_with_bits, _i_, false);
-    }
-}
-
-void resolve_pushable_system_x(components *c)
-{
-    COMPONENT_MANY_FOREACH(c, collision, collides_with, position, CMF_END)
-    {
-        size_t entity1 = collision.collides_with->entity1;
-        size_t entity2 = collision.collides_with->entity2;
-        position *sprite1_pos = &c->position_list[entity1];
-        float target_x = collision.position->y;
-        if (!bitset_get(&c->rigid_bits, entity1)) {
-            sprite1_pos->x = target_x;
-            continue;
-        }
-
-        rect_collider sprite1_rect = c->rect_collider_list[entity1];
-        position *sprite2_pos = &c->position_list[entity2];
-        rect_collider sprite2_rect = c->rect_collider_list[entity2];
-        if (collision.collides_with->direction == COLLIDE_LEFT) {
-            // Move pushable object to the right.
-            sprite2_pos->x = target_x + sprite1_rect.w;
-        } else if (collision.collides_with->direction == COLLIDE_RIGHT) {
-            // Move pushable object to the left.
-            sprite2_pos->x = target_x - sprite2_rect.w;
         }
         bitset_set_to_value(&c->position_bits, _i_, false);
         bitset_set_to_value(&c->collides_with_bits, _i_, false);
@@ -427,7 +416,6 @@ bool engine_update(engine *e, uint32_t dt)
     gravity_system(&g_components, dt);
     rectangle_collision_system_x(&g_components, dt);
     resolve_rigid_system_x(&g_components);
-    resolve_pushable_system_x(&g_components);
     rectangle_collision_system_y(&g_components, dt);
     resolve_rigid_system_y(&g_components);
     camera_follow_system(e, &g_components);

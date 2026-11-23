@@ -5,8 +5,8 @@ Building
 --------
 
 ```
-cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .
-make
+cmake . -G Ninja -DFETCHCONTENT_QUIET=OFF
+ninja
 ```
 
 Dependencies:

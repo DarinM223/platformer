@@ -7,6 +7,8 @@ FetchContent_Declare(
   SDL3
   GIT_REPOSITORY https://github.com/libsdl-org/SDL
   GIT_TAG a962f40bbba175e9716557a25d5d7965f134a3d3 # 3.4.0
+  GIT_SHALLOW TRUE
+  GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(SDL3)
 
@@ -14,6 +16,8 @@ FetchContent_Declare(
   SDL3_image
   GIT_REPOSITORY https://github.com/libsdl-org/SDL_image
   GIT_TAG 0891fc30428b518e7d018677bd6fa95c1a50f4c6 # 3.4.8
+  GIT_SHALLOW TRUE
+  GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(SDL3_image)
 
@@ -21,6 +25,8 @@ FetchContent_Declare(
   cbitset
   GIT_REPOSITORY https://github.com/lemire/cbitset
   GIT_TAG fb81e1529fbdf68e43bb7c6b255f7ac35b3328da # 0.3.0
+  GIT_SHALLOW TRUE
+  GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(cbitset)
 
@@ -28,6 +34,7 @@ FetchContent_Declare(
   cglm
   GIT_REPOSITORY https://github.com/recp/cglm
   GIT_TAG 1952042f2ca7ff7946a89772663fc833dc504063 # master
+  GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(cglm)
 

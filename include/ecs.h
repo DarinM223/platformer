@@ -123,6 +123,8 @@ typedef struct components {
     collides_with collides_with_list[MAX_ENTITIES];
     bitset_t collides_with_bits;
     bitset_t rigid_bits;
+    bitset_t pushable_bits;
+    bitset_t visited_bits;
 } components;
 
 extern components g_components;
