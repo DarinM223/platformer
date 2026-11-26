@@ -8,6 +8,7 @@
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,7 +27,8 @@ static const SDL_FRect player_sprite_mapping[] = {
     {772, 48, 948 - 772, 288},
     {1106, 48, 1304 - 1106, 288},
     [PLAYER_JUMPING] = {440, 400, 616 - 440, 297},
-    [PLAYER_IN_AIR] = {776, 400, 960 - 776, 257}};
+    [PLAYER_IN_AIR] = {776, 400, 960 - 776, 257},
+};
 
 static SDL_Texture *load_texture(char *const path, SDL_Renderer *renderer)
 {
@@ -314,11 +316,13 @@ void resolve_rigid_system_x(components *c)
         if (collision.collides_with->direction == COLLIDE_LEFT) {
             // Started out from left side so clamp to left of collided
             // sprite.
-            sprite1_pos->x = sprite2_pos->x - sprite1_rect.w;
+            sprite1_pos->x =
+                fminf(sprite1_pos->x, sprite2_pos->x - sprite1_rect.w);
         } else if (collision.collides_with->direction == COLLIDE_RIGHT) {
             // Started out from right side so clamp to right of collided
             // sprite.
-            sprite1_pos->x = sprite2_pos->x + sprite2_rect.w;
+            sprite1_pos->x =
+                fmaxf(sprite1_pos->x, sprite2_pos->x + sprite2_rect.w);
         }
         bitset_set_to_value(&c->position_bits, _i_, false);
         bitset_set_to_value(&c->collides_with_bits, _i_, false);
@@ -439,7 +443,8 @@ void engine_render(engine *e, SDL_Renderer *renderer)
             .x = item.position->x - camera.x + (float)e->window_width / 2,
             .y = item.position->y - camera.y + (float)e->window_height / 2,
             .w = item.sprite->width,
-            .h = item.sprite->height};
+            .h = item.sprite->height,
+        };
         if (item.sprite->texture) {
             if (item.sprite->flipped) {
                 SDL_RenderTextureRotated(renderer, item.sprite->texture,
